@@ -58,6 +58,32 @@ module.exports = async (req, res) => {
     }
     return
   }
+  if (url.pathname === "/api/account") {
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST")
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    try {
+      req.bodyText = await readBody(req, 2000)
+    } catch (error) {
+      res.statusCode = error.status || 400
+      res.setHeader("Content-Type", "application/json; charset=utf-8")
+      res.end(JSON.stringify({ message: "Account setup could not read that request." }))
+      return
+    }
+    try {
+      await require("./account.cjs").handleAccount(req, res)
+    } catch {
+      if (!res.writableEnded) {
+        res.statusCode = 500
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.end(JSON.stringify({ message: "Account setup could not be reached. Try again in a moment." }))
+      }
+    }
+    return
+  }
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.statusCode = 405
     res.end()

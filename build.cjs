@@ -6,15 +6,17 @@ fs.rmSync(output, { recursive: true, force: true })
 fs.mkdirSync(fn, { recursive: true })
 fs.copyFileSync("server.cjs", fn + "/index.js")
 fs.copyFileSync("ask.cjs", fn + "/ask.cjs")
+fs.copyFileSync("account.cjs", fn + "/account.cjs")
 fs.copyFileSync("faqs.json", fn + "/faqs.json")
 fs.copyFileSync("site.html", fn + "/site.html")
 fs.copyFileSync("hero-motion.mjs", fn + "/hero-motion.mjs")
 const runtimeEnv = {}
-for (const name of ["OPENAI_API_KEY", "OPENAI_MODEL", "CPEXA_PERSON_EMAIL", "ASK_GUARD_SECRET"]) {
+for (const name of ["OPENAI_API_KEY", "OPENAI_MODEL", "CPEXA_PERSON_EMAIL", "ASK_GUARD_SECRET", "SUPABASE_URL", "SUPABASE_ANON_KEY"]) {
   let value = String(process.env[name] || "").trim()
   if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
     value = value.slice(1, -1).trim()
   }
+  if (name === "SUPABASE_URL") value = value.replace(/\/$/, "")
   if (value) runtimeEnv[name] = value
 }
 fs.writeFileSync(
