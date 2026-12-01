@@ -16,7 +16,7 @@ Source of truth: `site.html` plus `hero-motion.mjs`, served by `node dev.cjs` (`
 | WEB-05 | Blocked | Approved membership labels now say enrollment is not open. `/membership` links to one public sample article. Price, billing period, full benefits, Terms, Privacy, and the launch resource list are still unapproved. | CPEXA-approved copy, mission confirmation if it changes, Terms, Privacy, captions, and the launch lists of up to 15 resources, 3 events, and 3 recordings | Do not invent price or a waitlist |
 | CORE-01 | Verified | `POST /api/account` accepts signup, sign-in, recovery, session, and sign-out. On November 30, 2026 the live site returned `connected: true` for a session check, so the Vercel project has `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The session cookie is httpOnly and is not returned in the JSON body. Signup does not grant membership or take payment. Without those values the forms save and send nothing. | Allow `https://cpexa-website.vercel.app/reset-password` in the Supabase redirect URLs so a reset link returns to this site | Keep the keys in Vercel. Do not put them in the repo |
 | CORE-02 | Blocked | Signup, sign-in, and recovery post to this site. Without Supabase they save and send nothing. After Supabase is connected, reset mail is Supabase's own mailer. Inquiry and notice mail are still not sent. | Resend or a tested replacement, plus the Microsoft 365 mailbox for notices | Do not send inquiry mail or change DNS |
-| MEM-01 | In progress | `POST /api/billing` opens Stripe Checkout for a signed-in account using `STRIPE_PRICE_ID` and, when set, `STRIPE_COUPON_ID`. Membership is an active Stripe subscription for that account email. The success page does not grant it. `POST /api/stripe-webhook` checks `STRIPE_WEBHOOK_SECRET` and records the paid customer. The build copies those four names. The portal default redirect link is `https://cpexa-website.vercel.app/membership` until the production domain exists. The approved FAQ states Charter Membership at $240 for the first year and Professional Membership at $399 annually, billed annually, with fees nonrefundable unless the terms say otherwise. | Add the live webhook endpoint and `STRIPE_WEBHOOK_SECRET`, then redeploy. Confirm one sandbox payment | Member pages stay samples. Replace the portal redirect link at REL-01 |
+| MEM-01 | In progress | `POST /api/billing` opens Stripe Checkout for a signed-in account using `STRIPE_PRICE_ID` and, when set, `STRIPE_COUPON_ID`. Membership is an active Stripe subscription for that account email. The success page does not grant it. `POST /api/stripe-webhook` checks `STRIPE_WEBHOOK_SECRET` and records the paid customer. On November 30, 2026 the live site rejected an unsigned webhook, so that secret is present in the running deployment. The build copies those four names. The portal default redirect link is `https://cpexa-website.vercel.app/membership` until the production domain exists. The approved FAQ states Charter Membership at $240 for the first year and Professional Membership at $399 annually, billed annually, with fees nonrefundable unless the terms say otherwise. | One sandbox payment, recorded in the Final QA checklist | Member pages stay samples. Run the membership payment checklist at final QA. Replace the portal redirect link at REL-01 |
 | MEM-02 | Blocked | Member screens are samples and do not enforce access | MEM-01 | Do not treat the sample member home as protected |
 | STAFF-01 | Blocked | Three role names are described in the sample staff screen. No accounts exist. | Five named people and role assignments, plus admin sign-in verification | Do not invent staff users |
 | STAFF-02 | Blocked | No draft or publish persistence | STAFF-01 and CORE-01 | Keep using the built-in preview, not a separate CMS |
@@ -29,7 +29,7 @@ Source of truth: `site.html` plus `hero-motion.mjs`, served by `node dev.cjs` (`
 | AI-03 | Blocked | Saved threads are two sample buttons, not per-member records | CORE-01 and a member opt-in | Do not claim cross-device history |
 | AI-04 | Blocked | No Dropbox destination | A restricted client Dropbox and permission to export | Do not export chats |
 | AI-05 | Blocked | Proposed retention periods are not confirmed | Written retention, consent, and deletion rules, plus the operator | Do not delete or retain real personal data |
-| QA-01 | Blocked | Real signup, Stripe, Ticket Tailor, Stream, and AI journeys cannot run | The slices above, 30 agreed questions, and the agreed concurrency check | Record pass or fail only against real test fixtures |
+| QA-01 | Blocked | Real signup, Stripe, Ticket Tailor, Stream, and AI journeys cannot run. The membership payment steps are the Final QA checklist. | The slices above, 30 agreed questions, and the agreed concurrency check | Record pass or fail on the Final QA checklist, only against the live site |
 | QA-02 | Ready | Keyboard handlers exist for dialogs, the Ask panel, and feature cards. Full browser matrix is not run. | Final testing window and representative devices | Run the matrix when the public slice is stable |
 | OPS-01 | Blocked | No isolated backup or restore | Backup destination, frequency, and named operators | Do not connect live data |
 | OPS-02 | Blocked | No operating guide beyond this ledger and the README | Training dates and credential handoff | Write guides when the matching slice exists |
@@ -42,6 +42,19 @@ Source of truth: `site.html` plus `hero-motion.mjs`, served by `node dev.cjs` (`
 3. Accounts and access. Signup, sign-in, and reset call Supabase Auth on the live site. Member pages stay samples. Notice mail stays blocked.
 4. Membership and staff editing. Checkout uses the saved Stripe price and coupon. A person is a member only after Stripe reports an active subscription. Staff editing is blocked on named staff.
 5. Ticketing and stream. Blocked on provider accounts and recordings. Ask CPEXA now answers from published FAQs, with OpenAI used only after the guardrails pass.
-6. QA, training, and handoff. Blocked on the slices above.
+6. QA, training, and handoff. The membership payment check is the Final QA checklist. Blocked on the slices above.
 
 Service setup can proceed when Brian supplies access. It does not unblock content that CPEXA still has to approve.
+
+## Final QA
+
+Run this when the public slices are ready for the launch check. Record pass or fail against the live site. The success page does not grant membership. Membership is an active Stripe subscription for the signed-in email.
+
+### Membership payment
+
+- [ ] Stay in Stripe test mode.
+- [ ] On https://cpexa-website.vercel.app, create an account or sign in.
+- [ ] Open Membership and choose Continue to payment.
+- [ ] Pay with the Stripe test card `4242 4242 4242 4242`, any future expiration date, and any CVC and ZIP.
+- [ ] Stripe shows the payment.
+- [ ] The signed-in account comes back as a member.
