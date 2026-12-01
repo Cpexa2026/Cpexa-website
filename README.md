@@ -41,7 +41,7 @@ Production updates when `main` is pushed to GitHub `Cpexa2026/Cpexa-website`. Th
 
 Password reset mail is sent by Supabase. The reset link returns to `/reset-password` on the host that sent the request. In Supabase, allow `https://cpexa-website.vercel.app/reset-password`.
 
-The contact form, and the consulting, training, and human-assistance notes, are addressed to rondadj@cpexa.com. `POST /api/contact` sends the note through Resend and does not keep a copy. Set `RESEND_API_KEY` and `RESEND_FROM` in the Vercel project, then redeploy. `RESEND_FROM` must be a sender on a domain verified in Resend, such as `CPEXA <notices@cpexa.com>`. Until both values are set, the form stays on the page and says the note was not sent. It does not open the visitor's email app.
+The contact form, and the consulting, training, and human-assistance notes, are addressed to rondadj@cpexa.com. `POST /api/contact` sends the note through Resend and does not keep a copy. The form stays on the page and does not open the visitor's email app. Two addresses are required, and Final QA records both: `RESEND_FROM` is the verified sender the message comes from, and rondadj@cpexa.com is the mailbox where the notes arrive. `RESEND_API_KEY` and `RESEND_FROM` were reported set in Vercel on December 1, 2026. The build copies them on the next deploy.
 
 ## Payments
 
