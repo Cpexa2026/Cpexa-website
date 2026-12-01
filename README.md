@@ -33,9 +33,11 @@ Membership uses Explore membership. Enrollment is not open. An account does not 
 
 `/join`, `/sign-in`, and `/reset-password` post to `POST /api/account`. Creating an account stores a name and email with Supabase Auth. It does not start a membership, open member content, or take payment. Member pages stay samples.
 
-In the same Vercel project, set `SUPABASE_URL` to the project URL, such as `https://your-project.supabase.co`, and `SUPABASE_ANON_KEY` to that project's anon key. Redeploy afterward so the build can copy both values. The site accepts only a `https://<ref>.supabase.co` project URL. Until both values are set, the forms save nothing and send nothing.
+The live site reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from the Vercel project `cpexa/cpexa-website`. On November 30, 2026 a session check there returned connected. The site accepts only a `https://<ref>.supabase.co` project URL. The keys stay in Vercel and are not stored in this repo. If either value is missing, the forms save nothing and send nothing.
 
-Password reset mail is sent by Supabase after those values are set. The reset link returns to `/reset-password` on this site. Inquiry mail is still not sent from this site.
+Production updates when `main` is pushed to GitHub `Cpexa2026/Cpexa-website`. That is the repository Vercel builds. A push only to this Origin repository does not deploy.
+
+Password reset mail is sent by Supabase. The reset link returns to `/reset-password` on the host that sent the request. In Supabase, allow `https://cpexa-website.vercel.app/reset-password`. Inquiry mail is still not sent from this site.
 
 ## Build
 
