@@ -77,8 +77,8 @@ async function main() {
   const houston = await askQuestion("When is the Houston Workshop?", "203.0.113.10")
   assert.equal(houston.status, 200)
   assert.equal(houston.body.mode, "faq")
-  assert.match(houston.body.answer, /February 17, 2027/)
-  assert.match(houston.body.answer, /not been confirmed/)
+  assert.match(houston.body.answer, /events page/)
+  assert.doesNotMatch(houston.body.answer, /February 17, 2027/)
 
   ask.resetAskLimits()
   const price = await askQuestion("What is the membership price?", "203.0.113.11")
@@ -126,7 +126,7 @@ async function main() {
     assert.equal(sent.messages[1].role, "user")
     return {
       ok: true,
-      json: async () => ({ choices: [{ message: { content: "The Houston Workshop is February 17, 2027. Booking is not confirmed." } }] }),
+      json: async () => ({ choices: [{ message: { content: "Registration for the Houston workshop is on the events page." } }] }),
     }
   }
   process.env.OPENAI_API_KEY = "test-key"
@@ -134,7 +134,7 @@ async function main() {
   const live = await askQuestion("When is the Houston workshop?", "203.0.113.14")
   assert.equal(fetches, 1)
   assert.equal(live.body.mode, "openai")
-  assert.match(live.body.answer, /February 17, 2027/)
+  assert.match(live.body.answer, /events page/)
 
   ask.resetAskLimits()
   fetches = 0

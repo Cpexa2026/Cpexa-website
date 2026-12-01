@@ -101,7 +101,7 @@
     "id": "workshops",
     "title": "In-person workshops",
     "question": "Does CPEXA offer in-person workshops?",
-    "answer": "Yes. CPEXA offers in-person workshops that bring purchasing card and commercial card professionals together for interactive learning, professional development, and connection. Workshops focus on practical industry knowledge, emerging trends, innovation, and best practices. Use the events page for upcoming workshops and registration. The Houston Workshop is February 17, 2027, and its booking link has not been confirmed.",
+    "answer": "Yes. CPEXA offers in-person workshops that bring purchasing card and commercial card professionals together for interactive learning, professional development, and connection. Workshops focus on practical industry knowledge, emerging trends, innovation, and best practices. Use the events page for upcoming workshops and registration.",
     "tags": ["workshop", "in-person", "events", "houston"]
   },
   {
@@ -115,7 +115,7 @@
     "id": "houston",
     "title": "Houston Workshop",
     "question": "When is the Houston Workshop, and how do I register?",
-    "answer": "The Houston Workshop is February 17, 2027. A booking link has not been confirmed. Venue, time, agenda, speakers, and ticket details are not published. Nothing on the workshop page takes payment or reserves a seat. Use the events page for workshop details.",
+    "answer": "The events page lists a published Houston workshop with its date and registration link. Venue, time, agenda, speakers, and ticket details stay off that page until CPEXA confirms them. Nothing on the workshop page takes payment or reserves a seat.",
     "tags": ["houston", "workshop", "registration", "ticket", "february"]
   },
   {

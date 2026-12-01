@@ -27,11 +27,11 @@ Main pages:
 - `/privacy`
 - `/terms`
 
-The Houston workshop page is the registration step. It names the workshop and the date February 17, 2027. It does not invent a venue, price, agenda, or ticket link. Back to Events returns to the list you were on, including the selected tab and scroll position. Resource search and filters work the same way when you return from an article.
+The Houston workshop page is the registration step. Its date comes from the published Ticket Tailor event whose name includes Houston. Back to Events returns to the list you were on, including the selected tab and scroll position. Resource search and filters work the same way when you return from an article.
 
 `GET /api/events` reads the published events in the Ticket Tailor box office. The API key is the only Ticket Tailor value the site needs. A new event shows up after it is published there. No event number is stored in Vercel.
 
-The February 17, 2027 Houston page uses the published event dated that day, or a published event whose name includes Houston. Register on Ticket Tailor appears only when that event's checkout URL is on `tickettailor.com`. Every other current published event is added to the events list and gets its own page. Drafts and past events stay off the list. The page still leaves venue, price, agenda, and speakers off. The same response can say Cloudflare Stream is connected, or that a broadcast input is live. It never returns a playback URL, and this page does not play video. A ticket does not unlock protected viewing.
+The Houston page uses the published event whose name includes Houston, and it shows that event's name and date. Register on Ticket Tailor appears only when that event's checkout URL is on `tickettailor.com`. Every other current published event is added to the events list and gets its own page. Drafts and past events stay off the list. The page still leaves venue, price, agenda, and speakers off. The same response can say Cloudflare Stream is connected, or that a broadcast input is live. It never returns a playback URL, and this page does not play video. A ticket does not unlock protected viewing.
 
 Create events in Ticket Tailor and publish the ones that should appear. In the Ticket Tailor box office, connect payments to the CPEXA Stripe account. In the Vercel project `cpexa/cpexa-website`, set `TICKETTAILOR_API_KEY` for Production, then redeploy once. On December 1, 2026 the live site reached Ticket Tailor with that key. Later events use that same key.
 
