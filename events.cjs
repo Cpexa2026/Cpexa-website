@@ -8,7 +8,14 @@ function resetEventsCache() {
 
 function apiKey() {
   const value = String(process.env.TICKETTAILOR_API_KEY || "").trim()
-  return /^sk_[A-Za-z0-9_]{8,160}$/.test(value) ? value : ""
+  if (!value) return ""
+  return /^sk_[A-Za-z0-9_+/=-]{8,240}$/.test(value) ? value : ""
+}
+
+function keyState() {
+  const value = String(process.env.TICKETTAILOR_API_KEY || "").trim()
+  if (!value) return "missing"
+  return apiKey() ? "ready" : "rejected"
 }
 
 function accountId() {
@@ -137,12 +144,16 @@ async function handleEvents(req, res) {
   if (cache.body && now - cache.at < 60000) return send(res, 200, cache.body)
   let events = []
   let broadcast = "off"
+  let boxOffice = keyState()
   let cacheable = true
-  try {
-    events = await ticketEvents()
-  } catch {
-    events = []
-    cacheable = false
+  if (boxOffice === "ready") {
+    try {
+      events = await ticketEvents()
+    } catch {
+      events = []
+      boxOffice = "unreachable"
+      cacheable = false
+    }
   }
   try {
     broadcast = await broadcastState()
@@ -150,7 +161,7 @@ async function handleEvents(req, res) {
     broadcast = "off"
     cacheable = false
   }
-  const body = { events, broadcast }
+  const body = { events, broadcast, boxOffice }
   if (cacheable) {
     cache.at = now
     cache.body = body
