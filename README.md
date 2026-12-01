@@ -1,6 +1,6 @@
 # CPEXA
 
-The CPEXA website for purchasing and commercial card professionals. It includes the public pages, the Houston workshop, membership, resources, and Ask CPEXA. Payment stays a preview. Accounts save a name and email only after the host has Supabase Auth configured. Ask CPEXA answers from the approved FAQ file when the server has an OpenAI key.
+The CPEXA website for purchasing and commercial card professionals. It includes the public pages, the Houston workshop, membership, resources, and Ask CPEXA. When Stripe is configured, a signed-in person can continue to Checkout. Accounts save a name and email only after the host has Supabase Auth configured. Ask CPEXA answers from the approved FAQ file when the server has an OpenAI key.
 
 ## Run locally
 
@@ -27,7 +27,7 @@ Main pages:
 
 The Houston workshop page is the registration step until CPEXA confirms a booking link. The page names the workshop and the date February 17, 2027. It does not invent a venue, price, or ticket link. Back to Events returns to the list you were on, including the selected tab and scroll position. Resource search and filters work the same way when you return from an article.
 
-Membership uses Explore membership. An account does not take payment or start a membership. When Stripe is configured, a signed-in person can continue from the membership page to Stripe Checkout. Member pages stay samples until Stripe reports an active subscription. The membership page includes one public article marked Sample.
+Membership uses Explore membership. Creating an account does not take payment or start a membership. When Stripe is configured, a signed-in person can continue from the membership page to Stripe Checkout. The page states Charter Membership at $240 for the first year, then $399 a year, when the charter coupon is set. Member pages stay samples until Stripe reports an active subscription. The membership page links to the published program-value article.
 
 ## Accounts
 
