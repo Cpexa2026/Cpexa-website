@@ -139,6 +139,30 @@ module.exports = async (req, res) => {
     }
     return
   }
+  if (url.pathname === "/api/events") {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.setHeader("Allow", "GET")
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    if (req.method === "HEAD") {
+      res.statusCode = 200
+      res.end()
+      return
+    }
+    try {
+      await require("./events.cjs").handleEvents(req, res)
+    } catch {
+      if (!res.writableEnded) {
+        res.statusCode = 200
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.setHeader("Cache-Control", "no-store")
+        res.end(JSON.stringify({ tickets: false, checkoutUrl: "", broadcast: "off" }))
+      }
+    }
+    return
+  }
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.statusCode = 405
     res.end()

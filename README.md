@@ -27,7 +27,13 @@ Main pages:
 - `/privacy`
 - `/terms`
 
-The Houston workshop page is the registration step until CPEXA confirms a booking link. The page names the workshop and the date February 17, 2027. It does not invent a venue, price, or ticket link. Back to Events returns to the list you were on, including the selected tab and scroll position. Resource search and filters work the same way when you return from an article.
+The Houston workshop page is the registration step. It names the workshop and the date February 17, 2027. It does not invent a venue, price, agenda, or ticket link. Back to Events returns to the list you were on, including the selected tab and scroll position. Resource search and filters work the same way when you return from an article.
+
+`GET /api/events?event=houston-workshop` asks Ticket Tailor and Cloudflare Stream. The Houston page adds **Register on Ticket Tailor** only when Ticket Tailor returns a published checkout URL on `tickettailor.com`. The same response can say Cloudflare Stream is connected, or that a broadcast input is live. It never returns a playback URL, and this page does not play video. A ticket does not unlock protected viewing.
+
+Create the Houston event in Ticket Tailor. Do not invent a venue. In the Ticket Tailor box office, connect payments to the CPEXA Stripe account. In the Vercel project `cpexa/cpexa-website`, set `TICKETTAILOR_API_KEY` and `TICKETTAILOR_EVENT_ID`, then redeploy. The build copies those names. Until both are set, the page keeps "Booking link not confirmed" and shows no Register control.
+
+For the broadcast line, create a Cloudflare API token that can read Stream, and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_STREAM_TOKEN` in the same Vercel project, then redeploy. The route only lists live inputs. It does not create one. Member and gallery screens stay samples.
 
 Membership uses Explore membership. Creating an account does not take payment or start a membership. When Stripe is configured, a signed-in person can continue from the membership page to Stripe Checkout. The page states Charter Membership at $240 for the first year, then $399 a year, when the charter coupon is set. Member pages stay samples until Stripe reports an active subscription. The membership page links to the published program-value article.
 
