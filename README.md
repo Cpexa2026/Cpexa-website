@@ -33,7 +33,7 @@ The Houston workshop page is the registration step. It names the workshop and th
 
 The February 17, 2027 Houston page uses the published event dated that day, or a published event whose name includes Houston. Register on Ticket Tailor appears only when that event's checkout URL is on `tickettailor.com`. Every other current published event is added to the events list and gets its own page. Drafts and past events stay off the list. The page still leaves venue, price, agenda, and speakers off. The same response can say Cloudflare Stream is connected, or that a broadcast input is live. It never returns a playback URL, and this page does not play video. A ticket does not unlock protected viewing.
 
-Create events in Ticket Tailor and publish the ones that should appear. In the Ticket Tailor box office, connect payments to the CPEXA Stripe account. In the Vercel project `cpexa/cpexa-website`, set `TICKETTAILOR_API_KEY`, then redeploy once. Later events use that same key.
+Create events in Ticket Tailor and publish the ones that should appear. In the Ticket Tailor box office, connect payments to the CPEXA Stripe account. In the Vercel project `cpexa/cpexa-website`, set `TICKETTAILOR_API_KEY` for Production, then redeploy once. On December 1, 2026 that key was reported set in Vercel. The build copies it on the next deploy. Later events use that same key.
 
 For the broadcast line, create a Cloudflare API token that can read Stream, and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_STREAM_TOKEN` in the same Vercel project, then redeploy. The route only lists live inputs. It does not create one. Member and gallery screens stay samples.
 
