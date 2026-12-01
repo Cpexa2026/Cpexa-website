@@ -43,6 +43,7 @@ async function main() {
   assert.deepEqual(closed.body.events, [])
   assert.equal(closed.body.broadcast, "off")
   assert.equal(closed.body.boxOffice, "missing")
+  assert.equal(closed.body.stream, "missing")
   assert.equal(calls, 0)
 
   process.env.TICKETTAILOR_API_KEY = "not a key"
@@ -126,6 +127,7 @@ async function main() {
   const open = await call("/api/events")
   assert.equal(open.body.broadcast, "live")
   assert.equal(open.body.boxOffice, "ready")
+  assert.equal(open.body.stream, "ready")
   assert.deepEqual(open.body.events.map((item) => item.id), ["ev_17022027", "ev_9", "ev_44"])
   assert.equal(open.body.events[0].name, "Houston Workshop script")
   assert.equal(open.body.events[0].label, "February 17, 2027")
@@ -150,6 +152,7 @@ async function main() {
   assert.deepEqual(failed.body.events, [])
   assert.equal(failed.body.broadcast, "off")
   assert.equal(failed.body.boxOffice, "unreachable")
+  assert.equal(failed.body.stream, "unreachable")
 
   delete process.env.TICKETTAILOR_API_KEY
   delete process.env.CLOUDFLARE_ACCOUNT_ID

@@ -35,7 +35,7 @@ The February 17, 2027 Houston page uses the published event dated that day, or a
 
 Create events in Ticket Tailor and publish the ones that should appear. In the Ticket Tailor box office, connect payments to the CPEXA Stripe account. In the Vercel project `cpexa/cpexa-website`, set `TICKETTAILOR_API_KEY` for Production, then redeploy once. On December 1, 2026 the live site reached Ticket Tailor with that key. Later events use that same key.
 
-For the broadcast line, create a Cloudflare API token that can read Stream, and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_STREAM_TOKEN` in the same Vercel project, then redeploy. The route only lists live inputs. It does not create one. Member and gallery screens stay samples.
+For the broadcast line, create a Cloudflare API token that can read Stream, and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_STREAM_TOKEN` in the same Vercel project, then redeploy. On December 1, 2026 both values were reported set in Vercel. The build copies them on the next deploy. The route only lists live inputs. It does not create one. Member and gallery screens stay samples.
 
 Membership uses Explore membership. Creating an account does not take payment or start a membership. When Stripe is configured, a signed-in person can continue from the membership page to Stripe Checkout. The page states Charter Membership at $240 for the first year, then $399 a year, when the charter coupon is set. Member pages stay samples until Stripe reports an active subscription. The membership page links to the published program-value article.
 

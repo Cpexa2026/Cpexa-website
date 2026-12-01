@@ -25,7 +25,14 @@ function accountId() {
 
 function streamToken() {
   const value = String(process.env.CLOUDFLARE_STREAM_TOKEN || "").trim()
-  return /^[A-Za-z0-9_-]{20,200}$/.test(value) ? value : ""
+  return /^[A-Za-z0-9_-]{20,400}$/.test(value) ? value : ""
+}
+
+function streamGate() {
+  const account = String(process.env.CLOUDFLARE_ACCOUNT_ID || "").trim()
+  const token = String(process.env.CLOUDFLARE_STREAM_TOKEN || "").trim()
+  if (!account && !token) return "missing"
+  return accountId() && streamToken() ? "ready" : "rejected"
 }
 
 function checkoutUrl(value) {
@@ -126,16 +133,22 @@ async function ticketEvents() {
   return found.slice(0, 24)
 }
 
+function liveInputs(payload) {
+  if (!payload || payload.success !== true) return null
+  if (Array.isArray(payload.result)) return payload.result
+  if (payload.result && Array.isArray(payload.result.liveInputs)) return payload.result.liveInputs
+  return null
+}
+
 async function broadcastState() {
-  if (!accountId() || !streamToken()) return "off"
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream/live_inputs?per_page=20`, {
     headers: { Authorization: `Bearer ${streamToken()}` },
     signal: AbortSignal.timeout(12000),
   })
-  if (!response.ok) return "off"
-  const payload = await response.json().catch(() => ({}))
-  if (!payload || payload.success !== true || !Array.isArray(payload.result)) return "off"
-  const live = payload.result.some((item) => item && item.status && item.status.current && item.status.current.state === "connected")
+  if (!response.ok) throw new Error("cloudflare")
+  const rows = liveInputs(await response.json().catch(() => null))
+  if (!rows) throw new Error("cloudflare")
+  const live = rows.some((item) => item && item.status && item.status.current && item.status.current.state === "connected")
   return live ? "live" : "connected"
 }
 
@@ -145,6 +158,7 @@ async function handleEvents(req, res) {
   let events = []
   let broadcast = "off"
   let boxOffice = keyState()
+  let stream = streamGate()
   let cacheable = true
   if (boxOffice === "ready") {
     try {
@@ -155,13 +169,16 @@ async function handleEvents(req, res) {
       cacheable = false
     }
   }
-  try {
-    broadcast = await broadcastState()
-  } catch {
-    broadcast = "off"
-    cacheable = false
+  if (stream === "ready") {
+    try {
+      broadcast = await broadcastState()
+    } catch {
+      broadcast = "off"
+      stream = "unreachable"
+      cacheable = false
+    }
   }
-  const body = { events, broadcast, boxOffice }
+  const body = { events, broadcast, boxOffice, stream }
   if (cacheable) {
     cache.at = now
     cache.body = body
