@@ -10,6 +10,8 @@ npm start
 
 Open http://127.0.0.1:3921/
 
+The hero canvas is the only looping motion. Moving to another page, opening a dialog, changing an event list, and scrolling to a homepage section each play once. A browser that asks for reduced motion keeps those still.
+
 Main pages:
 
 - `/` home, with the homepage card motion in the hero

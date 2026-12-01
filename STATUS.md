@@ -38,7 +38,7 @@ Source of truth: `site.html` plus `hero-motion.mjs`, served by `node dev.cjs` (`
 ## Build order
 
 1. Audit. Done in this ledger.
-2. Public routes and the Houston journey. Journey behavior is verified. Public pages use the approved FAQ wording. Member, gallery, and staff screens stay samples.
+2. Public routes and the Houston journey. Journey behavior is verified. Public pages use the approved FAQ wording. Page changes, dialogs, event lists, and the sections below the hero use a short motion. Reduced motion turns that off. The hero canvas is unchanged. Member, gallery, and staff screens stay samples.
 3. Accounts and access. Signup, sign-in, and reset call Supabase Auth on the live site. Member pages stay samples. Notice mail stays blocked.
 4. Membership and staff editing. Checkout uses the saved Stripe price and coupon. A person is a member only after Stripe reports an active subscription. Staff editing is blocked on named staff.
 5. Ticketing and stream. Blocked on provider accounts and recordings. Ask CPEXA now answers from published FAQs, with OpenAI used only after the guardrails pass.

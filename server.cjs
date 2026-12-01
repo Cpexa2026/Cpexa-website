@@ -3,6 +3,7 @@ const path = require("node:path")
 
 const html = fs.readFileSync(path.join(__dirname, "site.html"))
 const motion = fs.readFileSync(path.join(__dirname, "hero-motion.mjs"))
+const interact = fs.readFileSync(path.join(__dirname, "interact-motion.mjs"))
 
 const headers = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -117,11 +118,11 @@ module.exports = async (req, res) => {
     res.end()
     return
   }
-  if (url.pathname === "/hero-motion.mjs") {
+  if (url.pathname === "/hero-motion.mjs" || url.pathname === "/interact-motion.mjs") {
     res.setHeader("Content-Type", "text/javascript; charset=utf-8")
     res.statusCode = 200
     if (req.method === "HEAD") res.end()
-    else res.end(motion)
+    else res.end(url.pathname === "/hero-motion.mjs" ? motion : interact)
     return
   }
   res.statusCode = 200
