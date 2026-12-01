@@ -86,16 +86,22 @@ function nextLink(payload) {
   }
 }
 
+function eventFormat(event) {
+  return event && event.online_event === true ? "online" : "in-person"
+}
+
 function publishedEvent(event, today) {
   if (!event || String(event.status || "").toLowerCase() !== "published") return null
   const id = publicId(event.id)
   const name = eventName(event.name || event.title)
   if (!id || !name) return null
   const date = startDate(event)
-  if (date && date < today) return null
+  const format = eventFormat(event)
   const month = date ? months[Number(date.slice(5, 7)) - 1] : "DATE"
   const day = date ? String(Number(date.slice(8, 10))) : "TBD"
-  return { id, name, date, label: dateLabel(date), month, day, checkoutUrl: checkoutUrl(event.checkout_url) }
+  const item = { id, name, date, label: dateLabel(date), month, day, format }
+  if (date && date < today) return format === "online" ? { kind: "recording", item } : null
+  return { kind: "upcoming", item: { ...item, checkoutUrl: checkoutUrl(event.checkout_url) } }
 }
 
 function send(res, status, payload) {
@@ -107,9 +113,10 @@ function send(res, status, payload) {
 }
 
 async function ticketEvents() {
-  if (!apiKey()) return []
+  if (!apiKey()) return { events: [], recordings: [] }
   const today = chicagoToday()
-  const found = []
+  const upcoming = []
+  const recordings = []
   let next = "https://api.tickettailor.com/v1/events?limit=100"
   for (let page = 0; page < 5 && next; page += 1) {
     const response = await fetch(next, {
@@ -120,17 +127,21 @@ async function ticketEvents() {
     const payload = await response.json().catch(() => ({}))
     const rows = Array.isArray(payload.data) ? payload.data : Array.isArray(payload) ? payload : []
     for (const row of rows) {
-      const item = publishedEvent(row, today)
-      if (item) found.push(item)
+      const entry = publishedEvent(row, today)
+      if (!entry) continue
+      if (entry.kind === "recording") recordings.push(entry.item)
+      else upcoming.push(entry.item)
     }
     next = nextLink(payload)
   }
-  found.sort((a, b) => {
+  const byDate = (a, b) => {
     if (a.date && b.date && a.date !== b.date) return a.date < b.date ? -1 : 1
     if (a.date !== b.date) return a.date ? -1 : 1
     return a.name.localeCompare(b.name)
-  })
-  return found.slice(0, 24)
+  }
+  upcoming.sort(byDate)
+  recordings.sort((a, b) => byDate(b, a))
+  return { events: upcoming.slice(0, 24), recordings: recordings.slice(0, 24) }
 }
 
 function liveInputs(payload) {
@@ -156,15 +167,19 @@ async function handleEvents(req, res) {
   const now = Date.now()
   if (cache.body && now - cache.at < 60000) return send(res, 200, cache.body)
   let events = []
+  let recordings = []
   let broadcast = "off"
   let boxOffice = keyState()
   let stream = streamGate()
   let cacheable = true
   if (boxOffice === "ready") {
     try {
-      events = await ticketEvents()
+      const listed = await ticketEvents()
+      events = listed.events
+      recordings = listed.recordings
     } catch {
       events = []
+      recordings = []
       boxOffice = "unreachable"
       cacheable = false
     }
@@ -178,7 +193,7 @@ async function handleEvents(req, res) {
       cacheable = false
     }
   }
-  const body = { events, broadcast, boxOffice, stream }
+  const body = { events, recordings, broadcast, boxOffice, stream }
   if (cacheable) {
     cache.at = now
     cache.body = body

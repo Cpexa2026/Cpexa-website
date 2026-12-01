@@ -41,6 +41,7 @@ async function main() {
   const closed = await call("/api/events")
   assert.equal(closed.status, 200)
   assert.deepEqual(closed.body.events, [])
+  assert.deepEqual(closed.body.recordings, [])
   assert.equal(closed.body.broadcast, "off")
   assert.equal(closed.body.boxOffice, "missing")
   assert.equal(closed.body.stream, "missing")
@@ -81,11 +82,28 @@ async function main() {
               checkout_url: "https://www.tickettailor.com/checkout/view-event/id/8/chk/draft",
             },
             {
+              id: "ev_70",
+              status: "published",
+              name: "Online roundtable",
+              online_event: true,
+              start: { date: "2027-03-20" },
+              checkout_url: "https://www.tickettailor.com/checkout/view-event/id/70/chk/live",
+            },
+            {
               id: "ev_9",
               status: "published",
               name: "Spring roundtable",
               start: { date: "2027-04-02" },
               checkout_url: "https://evil.example/checkout",
+            },
+            {
+              id: "ev_12",
+              status: "published",
+              name: "Past online session <bad>",
+              online_event: true,
+              start: { date: "2020-06-01" },
+              checkout_url: "https://www.tickettailor.com/checkout/view-event/id/12/chk/old",
+              playback: { hls: "https://example.invalid/secret.m3u8" },
             },
             {
               id: "ev_1",
@@ -128,20 +146,29 @@ async function main() {
   assert.equal(open.body.broadcast, "live")
   assert.equal(open.body.boxOffice, "ready")
   assert.equal(open.body.stream, "ready")
-  assert.deepEqual(open.body.events.map((item) => item.id), ["ev_17022027", "ev_9", "ev_44"])
+  assert.deepEqual(open.body.events.map((item) => item.id), ["ev_17022027", "ev_70", "ev_9", "ev_44"])
   assert.equal(open.body.events[0].name, "Houston Workshop script")
+  assert.equal(open.body.events[0].format, "in-person")
   assert.equal(open.body.events[0].label, "February 17, 2027")
   assert.equal(open.body.events[0].month, "FEB")
   assert.equal(open.body.events[0].day, "17")
   assert.equal(open.body.events[0].checkoutUrl, "https://www.tickettailor.com/checkout/view-event/id/17022027/chk/abc")
-  assert.equal(open.body.events[1].checkoutUrl, "")
+  assert.equal(open.body.events[1].format, "online")
+  assert.equal(open.body.events[1].checkoutUrl, "https://www.tickettailor.com/checkout/view-event/id/70/chk/live")
+  assert.equal(open.body.events[2].checkoutUrl, "")
+  assert.deepEqual(open.body.recordings.map((item) => item.id), ["ev_12"])
+  assert.equal(open.body.recordings[0].name, "Past online session bad")
+  assert.equal(open.body.recordings[0].format, "online")
+  assert.equal(open.body.recordings[0].checkoutUrl, undefined)
+  assert.equal(JSON.stringify(open.body).includes("secret.m3u8"), false)
   assert.equal(JSON.stringify(open.body).includes("playback-secret"), false)
   assert.equal(JSON.stringify(open.body).includes("hidden"), false)
   assert.equal(JSON.stringify(open.body).includes("do not leak"), false)
   assert.equal(JSON.stringify(open.body).includes("<"), false)
   assert.equal(calls, 3)
   const cached = await call("/api/events?event=houston-workshop")
-  assert.equal(cached.body.events.length, 3)
+  assert.equal(cached.body.events.length, 4)
+  assert.equal(cached.body.recordings.length, 1)
   assert.equal(calls, 3)
 
   events.resetEventsCache()
@@ -150,6 +177,7 @@ async function main() {
   }
   const failed = await call("/api/events")
   assert.deepEqual(failed.body.events, [])
+  assert.deepEqual(failed.body.recordings, [])
   assert.equal(failed.body.broadcast, "off")
   assert.equal(failed.body.boxOffice, "unreachable")
   assert.equal(failed.body.stream, "unreachable")
