@@ -39,7 +39,9 @@ The live site reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from the Vercel proje
 
 Production updates when `main` is pushed to GitHub `Cpexa2026/Cpexa-website`. That is the repository Vercel builds. A push only to this Origin repository does not deploy.
 
-Password reset mail is sent by Supabase. The reset link returns to `/reset-password` on the host that sent the request. In Supabase, allow `https://cpexa-website.vercel.app/reset-password`. Inquiry mail is still not sent from this site.
+Password reset mail is sent by Supabase. The reset link returns to `/reset-password` on the host that sent the request. In Supabase, allow `https://cpexa-website.vercel.app/reset-password`.
+
+The contact form, and the consulting, training, and human-assistance notes, are addressed to rondadj@cpexa.com. `POST /api/contact` sends the note through Resend and does not keep a copy. Set `RESEND_API_KEY` and `RESEND_FROM` in the Vercel project, then redeploy. `RESEND_FROM` must be a sender on a domain verified in Resend, such as `CPEXA <notices@cpexa.com>`. Until both values are set, the form gives a link that opens the visitor's email to rondadj@cpexa.com and does not claim the note was sent.
 
 ## Payments
 

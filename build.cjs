@@ -8,12 +8,13 @@ fs.copyFileSync("server.cjs", fn + "/index.js")
 fs.copyFileSync("ask.cjs", fn + "/ask.cjs")
 fs.copyFileSync("account.cjs", fn + "/account.cjs")
 fs.copyFileSync("billing.cjs", fn + "/billing.cjs")
+fs.copyFileSync("contact.cjs", fn + "/contact.cjs")
 fs.copyFileSync("faqs.json", fn + "/faqs.json")
 fs.copyFileSync("site.html", fn + "/site.html")
 fs.copyFileSync("hero-motion.mjs", fn + "/hero-motion.mjs")
 fs.copyFileSync("interact-motion.mjs", fn + "/interact-motion.mjs")
 const runtimeEnv = {}
-for (const name of ["OPENAI_API_KEY", "OPENAI_MODEL", "CPEXA_PERSON_EMAIL", "ASK_GUARD_SECRET", "SUPABASE_URL", "SUPABASE_ANON_KEY", "STRIPE_SECRET_KEY", "STRIPE_PRICE_ID", "STRIPE_COUPON_ID", "STRIPE_WEBHOOK_SECRET"]) {
+for (const name of ["OPENAI_API_KEY", "OPENAI_MODEL", "CPEXA_PERSON_EMAIL", "ASK_GUARD_SECRET", "SUPABASE_URL", "SUPABASE_ANON_KEY", "STRIPE_SECRET_KEY", "STRIPE_PRICE_ID", "STRIPE_COUPON_ID", "STRIPE_WEBHOOK_SECRET", "RESEND_API_KEY", "RESEND_FROM"]) {
   let value = String(process.env[name] || "").trim()
   if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
     value = value.slice(1, -1).trim()
