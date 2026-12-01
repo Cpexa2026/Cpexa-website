@@ -2,14 +2,14 @@ const EMAIL_PATTERN = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
 const HOUR_LIMIT = 10
 const attempts = new Map()
 
-const SAVED = "Account saved. Enrollment is not open, so this does not start a membership or take payment."
-const CONFIRM = "Account saved. Check that email for a confirmation link. Enrollment is not open, so this does not start a membership or take payment."
+const SAVED = "Account saved. This does not start a membership or take payment."
+const CONFIRM = "Account saved. Check that email for a confirmation link. This does not start a membership or take payment."
 const NOT_SAVED = "Account setup is not connected yet. Nothing was saved."
 const NOT_SENT = "Account setup is not connected yet. Nothing was sent."
 const PAUSE = "Account setup is pausing new attempts. Try again later."
 const MISMATCH = "That email or password does not match an account."
 const RESET = "If that email has an account, a reset link is on its way. Nothing else was changed."
-const SIGNED_OUT = "Signed out. Enrollment is not open."
+const SIGNED_OUT = "Signed out."
 
 function resetAccountLimits() {
   attempts.clear()
@@ -167,7 +167,22 @@ async function currentUser(req, res) {
     user = await supabase("/user", { method: "GET", token: refreshed.payload.access_token })
   }
   const email = emailOf(user.payload && user.payload.email)
-  return email ? { email } : null
+  const id = user.payload && typeof user.payload.id === "string" ? user.payload.id : ""
+  return email ? { email, id } : null
+}
+
+async function paymentState(email) {
+  const billing = require("./billing.cjs")
+  if (!billing.paymentsConfigured()) return { payments: false, member: false, offer: "" }
+  let member = false
+  if (email) {
+    try {
+      member = await billing.memberFor(email)
+    } catch {
+      member = false
+    }
+  }
+  return { payments: true, member, offer: billing.offer() }
 }
 
 async function handleAccount(req, res) {
@@ -181,9 +196,13 @@ async function handleAccount(req, res) {
   const rawAction = body && body.action
   const action = rawAction === "login" ? "signin" : rawAction === "recovery" ? "recover" : rawAction
   if (action === "session") {
-    if (!configured()) return send(res, 200, { connected: false, signedIn: false })
+    if (!configured()) {
+      const pay = await paymentState("")
+      return send(res, 200, { connected: false, signedIn: false, email: "", ...pay, member: false })
+    }
     const user = await currentUser(req, res)
-    return send(res, 200, { connected: true, signedIn: Boolean(user), email: user ? user.email : "" })
+    const pay = await paymentState(user && user.email)
+    return send(res, 200, { connected: true, signedIn: Boolean(user), email: user ? user.email : "", ...pay })
   }
   if (action === "signout") {
     const saved = readSession(req)
@@ -233,7 +252,7 @@ async function handleAccount(req, res) {
       return send(res, 200, { connected: true, message: failureMessage(action, result.status, result.payload) })
     }
     writeSession(res, req, result.payload)
-    return send(res, 200, { connected: true, signedIn: true, email, message: "Signed in. Enrollment is not open, so member pages stay samples." })
+    return send(res, 200, { connected: true, signedIn: true, email, message: "Signed in. Member pages stay samples until payment is confirmed." })
   } catch {
     return send(res, 200, { connected: true, message: "Account setup could not be reached. Try again in a moment." })
   }
@@ -241,6 +260,7 @@ async function handleAccount(req, res) {
 
 module.exports = {
   handleAccount,
+  currentUser,
   resetAccountLimits,
   configured,
   SAVED,

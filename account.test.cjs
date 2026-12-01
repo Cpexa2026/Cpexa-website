@@ -5,6 +5,10 @@ const { Readable } = require("node:stream")
 
 delete process.env.SUPABASE_URL
 delete process.env.SUPABASE_ANON_KEY
+delete process.env.STRIPE_SECRET_KEY
+delete process.env.STRIPE_PRICE_ID
+delete process.env.STRIPE_COUPON_ID
+delete process.env.STRIPE_WEBHOOK_SECRET
 
 const account = require("./account.cjs")
 const handler = require("./server.cjs")
@@ -114,7 +118,7 @@ async function main() {
   assert.equal(badEmail.status, 400)
 
   const sessionIdle = await post("session", {}, { "x-real-ip": "198.51.100.24" })
-  assert.deepEqual(sessionIdle.body, { connected: false, signedIn: false })
+  assert.deepEqual(sessionIdle.body, { connected: false, signedIn: false, email: "", payments: false, member: false, offer: "" })
 
   const signedOut = await post("signout", {}, { "x-real-ip": "198.51.100.25" })
   assert.equal(signedOut.body.message, account.SIGNED_OUT)
@@ -302,6 +306,7 @@ async function main() {
   })
   assert.equal(built.status, 0, built.stderr)
   assert.equal(fs.existsSync(".vercel/output/functions/site.func/account.cjs"), true)
+  assert.equal(fs.existsSync(".vercel/output/functions/site.func/billing.cjs"), true)
   const config = JSON.parse(fs.readFileSync(".vercel/output/functions/site.func/.vc-config.json", "utf8"))
   assert.equal(config.environment.SUPABASE_URL, REF)
   assert.equal(config.environment.SUPABASE_ANON_KEY, KEY)

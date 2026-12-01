@@ -27,7 +27,7 @@ Main pages:
 
 The Houston workshop page is the registration step until CPEXA confirms a booking link. The page names the workshop and the date February 17, 2027. It does not invent a venue, price, or ticket link. Back to Events returns to the list you were on, including the selected tab and scroll position. Resource search and filters work the same way when you return from an article.
 
-Membership uses Explore membership. Enrollment is not open. An account does not take payment or start a membership. The membership page includes one public article marked Sample.
+Membership uses Explore membership. An account does not take payment or start a membership. When Stripe is configured, a signed-in person can continue from the membership page to Stripe Checkout. Member pages stay samples until Stripe reports an active subscription. The membership page includes one public article marked Sample.
 
 ## Accounts
 
@@ -38,6 +38,14 @@ The live site reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from the Vercel proje
 Production updates when `main` is pushed to GitHub `Cpexa2026/Cpexa-website`. That is the repository Vercel builds. A push only to this Origin repository does not deploy.
 
 Password reset mail is sent by Supabase. The reset link returns to `/reset-password` on the host that sent the request. In Supabase, allow `https://cpexa-website.vercel.app/reset-password`. Inquiry mail is still not sent from this site.
+
+## Payments
+
+`POST /api/billing` opens Stripe Checkout for the signed-in account. The price is `STRIPE_PRICE_ID`. When `STRIPE_COUPON_ID` is set, that coupon applies to the first invoice and the page offers Charter Membership at $240 for the first year, then $399 a year. Without the coupon, the page offers Professional Membership at $399 a year. Stripe shows the amount before payment. The success page does not grant membership by itself. The site reads an active subscription from Stripe for that account email.
+
+Set `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, and `STRIPE_COUPON_ID` in the Vercel project, then redeploy so the build can copy them. Add a webhook endpoint at `https://cpexa-website.vercel.app/api/stripe-webhook` for `checkout.session.completed`, `customer.subscription.updated`, and `customer.subscription.deleted`. Put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy. Until that secret is set, checkout can still open and an active subscription still counts, but Stripe cannot notify the site.
+
+The Customer Portal default redirect link is `https://cpexa-website.vercel.app/membership` until the production domain is added. `REL-01` in `STATUS.md` is the reminder to change it.
 
 ## Build
 
