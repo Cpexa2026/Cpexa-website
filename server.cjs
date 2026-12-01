@@ -158,7 +158,7 @@ module.exports = async (req, res) => {
         res.statusCode = 200
         res.setHeader("Content-Type", "application/json; charset=utf-8")
         res.setHeader("Cache-Control", "no-store")
-        res.end(JSON.stringify({ tickets: false, checkoutUrl: "", broadcast: "off" }))
+        res.end(JSON.stringify({ events: [], broadcast: "off" }))
       }
     }
     return

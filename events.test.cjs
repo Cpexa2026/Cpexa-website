@@ -38,33 +38,71 @@ async function main() {
     calls += 1
     return { ok: true, json: async () => ({}) }
   }
-  const closed = await call("/api/events?event=houston-workshop")
+  const closed = await call("/api/events")
   assert.equal(closed.status, 200)
-  assert.equal(closed.body.tickets, false)
-  assert.equal(closed.body.checkoutUrl, "")
+  assert.deepEqual(closed.body.events, [])
   assert.equal(closed.body.broadcast, "off")
   assert.equal(calls, 0)
 
-  const other = await call("/api/events?event=strategic-partner")
-  assert.equal(other.body.tickets, false)
-  assert.equal(calls, 0)
-
   process.env.TICKETTAILOR_API_KEY = "sk_test_key_123456"
-  process.env.TICKETTAILOR_EVENT_ID = "ev_17022027"
   process.env.CLOUDFLARE_ACCOUNT_ID = "a".repeat(32)
   process.env.CLOUDFLARE_STREAM_TOKEN = "cloudflare_stream_token_123456"
   events.resetEventsCache()
   global.fetch = async (url) => {
     calls += 1
-    if (String(url).includes("tickettailor.com")) {
+    const address = String(url)
+    if (address.includes("tickettailor.com") && !address.includes("starting_after")) {
       return {
         ok: true,
         json: async () => ({
-          data: {
+          data: [
+            {
+              id: "ev_17022027",
+              status: "published",
+              name: "Houston Workshop <script>",
+              start: { date: "2027-02-17" },
+              checkout_url: "https://www.tickettailor.com/checkout/view-event/id/17022027/chk/abc",
+              secret_notes: "do not leak",
+            },
+            {
+              id: "ev_8",
+              status: "draft",
+              name: "Draft session",
+              start: { date: "2027-03-01" },
+              checkout_url: "https://www.tickettailor.com/checkout/view-event/id/8/chk/draft",
+            },
+            {
+              id: "ev_9",
+              status: "published",
+              name: "Spring roundtable",
+              start: { date: "2027-04-02" },
+              checkout_url: "https://evil.example/checkout",
+            },
+            {
+              id: "ev_1",
+              status: "published",
+              name: "Last year",
+              start: { date: "2020-01-01" },
+              checkout_url: "https://www.tickettailor.com/checkout/view-event/id/1/chk/old",
+            },
+            { id: "not-an-id", status: "published", name: "Skipped", start: { date: "2027-05-01" } },
+          ],
+          links: { next: "https://api.tickettailor.com/v1/events?limit=100&starting_after=ev_9" },
+        }),
+      }
+    }
+    if (address.includes("starting_after")) {
+      return {
+        ok: true,
+        json: async () => ({
+          data: [{
+            id: "ev_44",
             status: "published",
-            checkout_url: "https://www.tickettailor.com/checkout/view-event/id/17022027/chk/abc",
-            secret_notes: "do not leak",
-          },
+            name: "Office hours",
+            start: { date: "2027-06-11" },
+            checkout_url: "https://www.tickettailor.com/checkout/view-event/id/44/chk/ok",
+          }],
+          links: { next: "https://evil.example/v1/events?starting_after=ev_44" },
         }),
       }
     }
@@ -77,33 +115,33 @@ async function main() {
     }
   }
   calls = 0
-  const open = await call("/api/events?event=houston-workshop")
-  assert.equal(open.body.tickets, true)
-  assert.equal(open.body.checkoutUrl, "https://www.tickettailor.com/checkout/view-event/id/17022027/chk/abc")
+  const open = await call("/api/events")
   assert.equal(open.body.broadcast, "live")
+  assert.deepEqual(open.body.events.map((item) => item.id), ["ev_17022027", "ev_9", "ev_44"])
+  assert.equal(open.body.events[0].name, "Houston Workshop script")
+  assert.equal(open.body.events[0].label, "February 17, 2027")
+  assert.equal(open.body.events[0].month, "FEB")
+  assert.equal(open.body.events[0].day, "17")
+  assert.equal(open.body.events[0].checkoutUrl, "https://www.tickettailor.com/checkout/view-event/id/17022027/chk/abc")
+  assert.equal(open.body.events[1].checkoutUrl, "")
   assert.equal(JSON.stringify(open.body).includes("playback-secret"), false)
   assert.equal(JSON.stringify(open.body).includes("hidden"), false)
-  assert.equal(calls, 2)
+  assert.equal(JSON.stringify(open.body).includes("do not leak"), false)
+  assert.equal(JSON.stringify(open.body).includes("<"), false)
+  assert.equal(calls, 3)
+  const cached = await call("/api/events?event=houston-workshop")
+  assert.equal(cached.body.events.length, 3)
+  assert.equal(calls, 3)
 
   events.resetEventsCache()
-  global.fetch = async (url) => {
-    if (String(url).includes("tickettailor.com")) {
-      return { ok: true, json: async () => ({ status: "published", checkout_url: "https://evil.example/checkout" }) }
-    }
-    return { ok: true, json: async () => ({ success: true, result: [] }) }
+  global.fetch = async () => {
+    throw new Error("down")
   }
-  const rejected = await call("/api/events?event=houston-workshop")
-  assert.equal(rejected.body.tickets, false)
-  assert.equal(rejected.body.checkoutUrl, "")
-  assert.equal(rejected.body.broadcast, "connected")
-
-  events.resetEventsCache()
-  global.fetch = async () => ({ ok: true, json: async () => ({ status: "draft", checkout_url: "https://www.tickettailor.com/checkout/view-event/id/1/chk/a" }) })
-  const draft = await call("/api/events?event=houston-workshop")
-  assert.equal(draft.body.tickets, false)
+  const failed = await call("/api/events")
+  assert.deepEqual(failed.body.events, [])
+  assert.equal(failed.body.broadcast, "off")
 
   delete process.env.TICKETTAILOR_API_KEY
-  delete process.env.TICKETTAILOR_EVENT_ID
   delete process.env.CLOUDFLARE_ACCOUNT_ID
   delete process.env.CLOUDFLARE_STREAM_TOKEN
   events.resetEventsCache()

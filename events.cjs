@@ -1,5 +1,5 @@
-const HOUSTON = "houston-workshop"
 const cache = { at: 0, body: null }
+const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 
 function resetEventsCache() {
   cache.at = 0
@@ -9,11 +9,6 @@ function resetEventsCache() {
 function apiKey() {
   const value = String(process.env.TICKETTAILOR_API_KEY || "").trim()
   return /^sk_[A-Za-z0-9_]{8,160}$/.test(value) ? value : ""
-}
-
-function eventId() {
-  const value = String(process.env.TICKETTAILOR_EVENT_ID || "").trim()
-  return /^(ev_)?[0-9]{1,20}$/.test(value) ? value : ""
 }
 
 function accountId() {
@@ -38,6 +33,57 @@ function checkoutUrl(value) {
   }
 }
 
+function publicId(value) {
+  const id = String(value || "").trim()
+  return /^(ev_)?[0-9]{1,20}$/.test(id) ? id : ""
+}
+
+function eventName(value) {
+  return String(value || "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 140)
+}
+
+function startDate(event) {
+  const start = event && event.start
+  const raw = (start && start.date) || (event && event.start_date) || (event && event.date) || ""
+  const value = String(raw).slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ""
+}
+
+function dateLabel(value) {
+  if (!value) return ""
+  const year = Number(value.slice(0, 4))
+  const month = Number(value.slice(5, 7))
+  const day = Number(value.slice(8, 10))
+  return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, day)))
+}
+
+function chicagoToday() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())
+}
+
+function nextLink(payload) {
+  try {
+    const url = new URL(String(payload && payload.links && payload.links.next || ""))
+    if (url.protocol !== "https:" || url.hostname !== "api.tickettailor.com") return ""
+    if (!url.pathname.startsWith("/v1/events")) return ""
+    return url.toString()
+  } catch {
+    return ""
+  }
+}
+
+function publishedEvent(event, today) {
+  if (!event || String(event.status || "").toLowerCase() !== "published") return null
+  const id = publicId(event.id)
+  const name = eventName(event.name || event.title)
+  if (!id || !name) return null
+  const date = startDate(event)
+  if (date && date < today) return null
+  const month = date ? months[Number(date.slice(5, 7)) - 1] : "DATE"
+  const day = date ? String(Number(date.slice(8, 10))) : "TBD"
+  return { id, name, date, label: dateLabel(date), month, day, checkoutUrl: checkoutUrl(event.checkout_url) }
+}
+
 function send(res, status, payload) {
   res.statusCode = status
   res.setHeader("Content-Type", "application/json; charset=utf-8")
@@ -46,18 +92,31 @@ function send(res, status, payload) {
   res.end(JSON.stringify(payload))
 }
 
-async function ticketState() {
-  if (!apiKey() || !eventId()) return { tickets: false, checkoutUrl: "" }
-  const response = await fetch(`https://api.tickettailor.com/v1/events/${encodeURIComponent(eventId())}`, {
-    headers: { Authorization: `Basic ${Buffer.from(`${apiKey()}:`).toString("base64")}` },
-    signal: AbortSignal.timeout(12000),
+async function ticketEvents() {
+  if (!apiKey()) return []
+  const today = chicagoToday()
+  const found = []
+  let next = "https://api.tickettailor.com/v1/events?limit=100"
+  for (let page = 0; page < 5 && next; page += 1) {
+    const response = await fetch(next, {
+      headers: { Authorization: `Basic ${Buffer.from(`${apiKey()}:`).toString("base64")}` },
+      signal: AbortSignal.timeout(12000),
+    })
+    if (!response.ok) throw new Error("ticket tailor")
+    const payload = await response.json().catch(() => ({}))
+    const rows = Array.isArray(payload.data) ? payload.data : Array.isArray(payload) ? payload : []
+    for (const row of rows) {
+      const item = publishedEvent(row, today)
+      if (item) found.push(item)
+    }
+    next = nextLink(payload)
+  }
+  found.sort((a, b) => {
+    if (a.date && b.date && a.date !== b.date) return a.date < b.date ? -1 : 1
+    if (a.date !== b.date) return a.date ? -1 : 1
+    return a.name.localeCompare(b.name)
   })
-  if (!response.ok) return { tickets: false, checkoutUrl: "" }
-  const payload = await response.json().catch(() => ({}))
-  const event = payload && payload.data && !Array.isArray(payload.data) ? payload.data : payload
-  if (!event || event.status !== "published") return { tickets: false, checkoutUrl: "" }
-  const url = checkoutUrl(event.checkout_url)
-  return url ? { tickets: true, checkoutUrl: url } : { tickets: false, checkoutUrl: "" }
+  return found.slice(0, 24)
 }
 
 async function broadcastState() {
@@ -74,29 +133,29 @@ async function broadcastState() {
 }
 
 async function handleEvents(req, res) {
-  const url = new URL(req.url, "https://cpexa.invalid")
-  if (url.searchParams.get("event") !== HOUSTON) return send(res, 200, { tickets: false, checkoutUrl: "", broadcast: "off" })
   const now = Date.now()
   if (cache.body && now - cache.at < 60000) return send(res, 200, cache.body)
-  let tickets = { tickets: false, checkoutUrl: "" }
+  let events = []
   let broadcast = "off"
+  let cacheable = true
   try {
-    tickets = await ticketState()
+    events = await ticketEvents()
   } catch {
-    tickets = { tickets: false, checkoutUrl: "" }
+    events = []
+    cacheable = false
   }
   try {
     broadcast = await broadcastState()
   } catch {
     broadcast = "off"
+    cacheable = false
   }
-  const body = { tickets: tickets.tickets, checkoutUrl: tickets.checkoutUrl, broadcast }
-  cache.at = now
-  cache.body = body
+  const body = { events, broadcast }
+  if (cacheable) {
+    cache.at = now
+    cache.body = body
+  }
   return send(res, 200, body)
 }
 
-module.exports = {
-  handleEvents,
-  resetEventsCache,
-}
+module.exports = { handleEvents, resetEventsCache }

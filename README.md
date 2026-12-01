@@ -29,9 +29,11 @@ Main pages:
 
 The Houston workshop page is the registration step. It names the workshop and the date February 17, 2027. It does not invent a venue, price, agenda, or ticket link. Back to Events returns to the list you were on, including the selected tab and scroll position. Resource search and filters work the same way when you return from an article.
 
-`GET /api/events?event=houston-workshop` asks Ticket Tailor and Cloudflare Stream. The Houston page adds **Register on Ticket Tailor** only when Ticket Tailor returns a published checkout URL on `tickettailor.com`. The same response can say Cloudflare Stream is connected, or that a broadcast input is live. It never returns a playback URL, and this page does not play video. A ticket does not unlock protected viewing.
+`GET /api/events` reads the published events in the Ticket Tailor box office. The API key is the only Ticket Tailor value the site needs. A new event shows up after it is published there. No event number is stored in Vercel.
 
-Create the Houston event in Ticket Tailor. Do not invent a venue. In the Ticket Tailor box office, connect payments to the CPEXA Stripe account. In the Vercel project `cpexa/cpexa-website`, set `TICKETTAILOR_API_KEY` and `TICKETTAILOR_EVENT_ID`, then redeploy. The build copies those names. Until both are set, the page keeps "Booking link not confirmed" and shows no Register control.
+The February 17, 2027 Houston page uses the published event dated that day, or a published event whose name includes Houston. Register on Ticket Tailor appears only when that event's checkout URL is on `tickettailor.com`. Every other current published event is added to the events list and gets its own page. Drafts and past events stay off the list. The page still leaves venue, price, agenda, and speakers off. The same response can say Cloudflare Stream is connected, or that a broadcast input is live. It never returns a playback URL, and this page does not play video. A ticket does not unlock protected viewing.
+
+Create events in Ticket Tailor and publish the ones that should appear. In the Ticket Tailor box office, connect payments to the CPEXA Stripe account. In the Vercel project `cpexa/cpexa-website`, set `TICKETTAILOR_API_KEY`, then redeploy once. Later events use that same key.
 
 For the broadcast line, create a Cloudflare API token that can read Stream, and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_STREAM_TOKEN` in the same Vercel project, then redeploy. The route only lists live inputs. It does not create one. Member and gallery screens stay samples.
 
