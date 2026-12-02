@@ -77,6 +77,21 @@ function emailOf(value) {
   return EMAIL_PATTERN.test(email) ? email : ""
 }
 
+function staffRole(email) {
+  const target = emailOf(email).toLowerCase()
+  if (!target) return false
+  const roles = { owner: "owner", editor: "editor", reviewer: "reviewer" }
+  const parts = String(process.env.STAFF_ACCESS || "").split(",").slice(0, 20)
+  for (const part of parts) {
+    const split = String(part).split(":")
+    if (split.length !== 2) continue
+    const role = roles[split[0].trim().toLowerCase()]
+    const address = emailOf(split[1]).toLowerCase()
+    if (role && address === target) return role
+  }
+  return false
+}
+
 function passwordOf(value) {
   const password = String(value || "")
   return password.length >= 8 && password.length <= 72 ? password : ""
@@ -198,11 +213,11 @@ async function handleAccount(req, res) {
   if (action === "session") {
     if (!configured()) {
       const pay = await paymentState("")
-      return send(res, 200, { connected: false, signedIn: false, email: "", ...pay, member: false })
+      return send(res, 200, { connected: false, signedIn: false, email: "", ...pay, member: false, staff: false })
     }
     const user = await currentUser(req, res)
     const pay = await paymentState(user && user.email)
-    return send(res, 200, { connected: true, signedIn: Boolean(user), email: user ? user.email : "", ...pay })
+    return send(res, 200, { connected: true, signedIn: Boolean(user), email: user ? user.email : "", ...pay, staff: staffRole(user && user.email) })
   }
   if (action === "signout") {
     const saved = readSession(req)

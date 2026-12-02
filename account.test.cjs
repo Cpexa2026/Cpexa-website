@@ -118,7 +118,7 @@ async function main() {
   assert.equal(badEmail.status, 400)
 
   const sessionIdle = await post("session", {}, { "x-real-ip": "198.51.100.24" })
-  assert.deepEqual(sessionIdle.body, { connected: false, signedIn: false, email: "", payments: false, member: false, offer: "" })
+  assert.deepEqual(sessionIdle.body, { connected: false, signedIn: false, email: "", payments: false, member: false, offer: "", staff: false })
 
   const signedOut = await post("signout", {}, { "x-real-ip": "198.51.100.25" })
   assert.equal(signedOut.body.message, account.SIGNED_OUT)
@@ -257,6 +257,16 @@ async function main() {
   const current = await post("session", {}, { cookie, "x-real-ip": "198.51.100.38" })
   assert.equal(current.body.signedIn, true)
   assert.equal(current.body.email, "member@example.com")
+  assert.equal(current.body.staff, false)
+  process.env.STAFF_ACCESS = "reviewer:other@example.com, admin:member@example.com, owner: Member@Example.com "
+  const assigned = await post("session", {}, { cookie, "x-real-ip": "198.51.100.42" })
+  assert.equal(assigned.body.staff, "owner")
+  assert.equal(assigned.body.email, "member@example.com")
+  assert.equal(assigned.raw.includes("other@example.com"), false)
+  process.env.STAFF_ACCESS = "editor:not-an-email"
+  const unassigned = await post("session", {}, { cookie, "x-real-ip": "198.51.100.43" })
+  assert.equal(unassigned.body.staff, false)
+  delete process.env.STAFF_ACCESS
   assert.equal(calls[0].authorization, "Bearer live-access")
   assert.equal(current.raw.includes("live-access"), false)
 
@@ -301,7 +311,7 @@ async function main() {
 
   const built = spawnSync(process.execPath, ["build.cjs"], {
     cwd: __dirname,
-    env: { ...process.env, SUPABASE_URL: `${REF}/`, SUPABASE_ANON_KEY: `"${KEY}"`, OPENAI_API_KEY: "" },
+    env: { ...process.env, SUPABASE_URL: `${REF}/`, SUPABASE_ANON_KEY: `"${KEY}"`, OPENAI_API_KEY: "", STAFF_ACCESS: "owner:member@example.com" },
     encoding: "utf8",
   })
   assert.equal(built.status, 0, built.stderr)
@@ -311,6 +321,7 @@ async function main() {
   assert.equal(config.environment.SUPABASE_URL, REF)
   assert.equal(config.environment.SUPABASE_ANON_KEY, KEY)
   assert.equal(Object.hasOwn(config.environment, "OPENAI_API_KEY"), false)
+  assert.equal(config.environment.STAFF_ACCESS, "owner:member@example.com")
   fs.rmSync(".vercel", { recursive: true, force: true })
 
   console.log("account tests passed")
