@@ -77,19 +77,32 @@ function emailOf(value) {
   return EMAIL_PATTERN.test(email) ? email : ""
 }
 
-function staffRole(email) {
-  const target = emailOf(email).toLowerCase()
-  if (!target) return false
+function staffAssignments() {
   const roles = { owner: "owner", editor: "editor", reviewer: "reviewer" }
-  const parts = String(process.env.STAFF_ACCESS || "").split(",").slice(0, 20)
-  for (const part of parts) {
+  const raw = String(process.env.STAFF_ACCESS || "").trim()
+  if (!raw) return []
+  const found = []
+  for (const part of raw.split(",").slice(0, 20)) {
     const split = String(part).split(":")
     if (split.length !== 2) continue
     const role = roles[split[0].trim().toLowerCase()]
     const address = emailOf(split[1]).toLowerCase()
-    if (role && address === target) return role
+    if (role && address && !found.some((row) => row.address === address)) found.push({ role, address })
   }
-  return false
+  return found
+}
+
+function staffRole(email) {
+  const target = emailOf(email).toLowerCase()
+  if (!target) return false
+  const match = staffAssignments().find((row) => row.address === target)
+  return match ? match.role : false
+}
+
+function staffGate() {
+  const raw = String(process.env.STAFF_ACCESS || "").trim()
+  if (!raw) return "missing"
+  return staffAssignments().length ? "ready" : "rejected"
 }
 
 function passwordOf(value) {
@@ -213,11 +226,11 @@ async function handleAccount(req, res) {
   if (action === "session") {
     if (!configured()) {
       const pay = await paymentState("")
-      return send(res, 200, { connected: false, signedIn: false, email: "", ...pay, member: false, staff: false })
+      return send(res, 200, { connected: false, signedIn: false, email: "", ...pay, member: false, staff: false, staffGate: staffGate() })
     }
     const user = await currentUser(req, res)
     const pay = await paymentState(user && user.email)
-    return send(res, 200, { connected: true, signedIn: Boolean(user), email: user ? user.email : "", ...pay, staff: staffRole(user && user.email) })
+    return send(res, 200, { connected: true, signedIn: Boolean(user), email: user ? user.email : "", ...pay, staff: staffRole(user && user.email), staffGate: staffGate() })
   }
   if (action === "signout") {
     const saved = readSession(req)

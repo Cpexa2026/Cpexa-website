@@ -118,7 +118,7 @@ async function main() {
   assert.equal(badEmail.status, 400)
 
   const sessionIdle = await post("session", {}, { "x-real-ip": "198.51.100.24" })
-  assert.deepEqual(sessionIdle.body, { connected: false, signedIn: false, email: "", payments: false, member: false, offer: "", staff: false })
+  assert.deepEqual(sessionIdle.body, { connected: false, signedIn: false, email: "", payments: false, member: false, offer: "", staff: false, staffGate: "missing" })
 
   const signedOut = await post("signout", {}, { "x-real-ip": "198.51.100.25" })
   assert.equal(signedOut.body.message, account.SIGNED_OUT)
@@ -261,11 +261,13 @@ async function main() {
   process.env.STAFF_ACCESS = "reviewer:other@example.com, admin:member@example.com, owner: Member@Example.com "
   const assigned = await post("session", {}, { cookie, "x-real-ip": "198.51.100.42" })
   assert.equal(assigned.body.staff, "owner")
+  assert.equal(assigned.body.staffGate, "ready")
   assert.equal(assigned.body.email, "member@example.com")
   assert.equal(assigned.raw.includes("other@example.com"), false)
   process.env.STAFF_ACCESS = "editor:not-an-email"
   const unassigned = await post("session", {}, { cookie, "x-real-ip": "198.51.100.43" })
   assert.equal(unassigned.body.staff, false)
+  assert.equal(unassigned.body.staffGate, "rejected")
   delete process.env.STAFF_ACCESS
   assert.equal(calls[0].authorization, "Bearer live-access")
   assert.equal(current.raw.includes("live-access"), false)
