@@ -118,19 +118,78 @@ async function stripe(path, { method = "GET", body } = {}) {
   return { ok: response.ok, status: response.status, payload }
 }
 
-async function customerFor(email) {
-  const query = new URLSearchParams({ email, limit: "1" })
+function plainEmail(value) {
+  const email = String(value || "").trim().toLowerCase()
+  return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email) ? email : ""
+}
+
+function openMembership(status) {
+  return status === "active" || status === "trialing"
+}
+
+async function customersFor(email) {
+  const query = new URLSearchParams({ email, limit: "10" })
   const result = await stripe(`/customers?${query}`)
-  const row = result.ok && result.payload.data && result.payload.data[0]
-  return row && /^cus_[A-Za-z0-9]+$/.test(row.id) ? row.id : ""
+  const rows = result.ok && Array.isArray(result.payload.data) ? result.payload.data : []
+  return rows.map((row) => row.id).filter((id) => /^cus_[A-Za-z0-9]+$/.test(id))
+}
+
+async function customerFor(email) {
+  const found = await customersFor(email)
+  return found[0] || ""
+}
+
+async function customerHasMembership(customer) {
+  const result = await stripe(`/subscriptions?customer=${encodeURIComponent(customer)}&status=all&limit=10`)
+  const rows = result.ok && Array.isArray(result.payload.data) ? result.payload.data : []
+  return rows.some((row) => openMembership(row.status))
+}
+
+async function memberByMetadata(email) {
+  const query = `metadata['email']:'${email}'`
+  const result = await stripe(`/subscriptions/search?${new URLSearchParams({ query, limit: "10" })}`)
+  const rows = result.ok && Array.isArray(result.payload.data) ? result.payload.data : []
+  return rows.some((row) => openMembership(row.status))
 }
 
 async function memberFor(email) {
   if (!paymentsConfigured()) return false
-  const customer = await customerFor(email)
-  if (!customer) return false
-  const result = await stripe(`/subscriptions?customer=${encodeURIComponent(customer)}&status=active&limit=1`)
-  return Boolean(result.ok && result.payload.data && result.payload.data.length)
+  const normalized = plainEmail(email)
+  if (!normalized) return false
+  const customers = await customersFor(normalized)
+  for (const customer of customers) {
+    if (await customerHasMembership(customer)) return true
+  }
+  return memberByMetadata(normalized)
+}
+
+function sessionIdOf(value) {
+  const id = String(value || "")
+  return /^cs_(test|live)_[A-Za-z0-9]+$/.test(id) ? id : ""
+}
+
+async function confirmCheckout(user, sessionId) {
+  const id = sessionIdOf(sessionId)
+  const email = plainEmail(user && user.email)
+  if (!id || !email) return false
+  const result = await stripe(`/checkout/sessions/${id}`)
+  const session = result.payload
+  if (!result.ok || !session || session.mode !== "subscription") return false
+  const paid = session.payment_status === "paid" || session.payment_status === "no_payment_required"
+  const sessionEmail = plainEmail(session.metadata && session.metadata.email)
+  const reference = String(session.client_reference_id || "")
+  const owns = sessionEmail === email || (reference && user.id && reference === user.id)
+  if (!paid || !owns) return false
+  const customer = typeof session.customer === "string" ? session.customer : ""
+  const subscription = typeof session.subscription === "string" ? session.subscription : ""
+  if (!/^cus_[A-Za-z0-9]+$/.test(customer) || !/^sub_[A-Za-z0-9]+$/.test(subscription)) return false
+  const current = await stripe(`/subscriptions/${subscription}`)
+  if (!current.ok || !openMembership(current.payload && current.payload.status)) return false
+  const saved = await stripe(`/customers/${customer}`, {
+    method: "POST",
+    body: { email, "metadata[email]": email },
+  })
+  return saved.ok
 }
 
 async function handleBilling(req, res) {
@@ -141,7 +200,7 @@ async function handleBilling(req, res) {
   } catch {
     return send(res, 400, { message: "Payment could not read that request." })
   }
-  if (!body || body.action !== "checkout") return send(res, 400, { message: "Payment could not read that request." })
+  if (!body || (body.action !== "checkout" && body.action !== "confirm")) return send(res, 400, { message: "Payment could not read that request." })
   if (!paymentsConfigured()) return send(res, 200, { connected: false, message: NOT_OPEN })
   if (!allowAttempt(clientIp(req))) return send(res, 429, { message: PAUSE })
   const origin = siteOrigin(req)
@@ -153,13 +212,29 @@ async function handleBilling(req, res) {
     return send(res, 200, { connected: true, message: UNREACHABLE })
   }
   if (!user || !user.email) return send(res, 200, { connected: true, message: SIGN_IN })
+  if (body.action === "confirm") {
+    try {
+      const member = await confirmCheckout(user, body.sessionId)
+      return send(res, 200, { connected: true, member })
+    } catch {
+      return send(res, 200, { connected: true, member: false })
+    }
+  }
   try {
-    const customer = await customerFor(user.email)
+    let customer = await customerFor(user.email)
+    if (!customer) {
+      const created = await stripe("/customers", {
+        method: "POST",
+        body: { email: user.email, "metadata[email]": user.email },
+      })
+      const id = created.payload && created.payload.id
+      if (created.ok && /^cus_[A-Za-z0-9]+$/.test(id)) customer = id
+    }
     const fields = {
       mode: "subscription",
       "line_items[0][price]": price(),
       "line_items[0][quantity]": "1",
-      success_url: `${origin}/membership?paid=1`,
+      success_url: `${origin}/membership?paid=1&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/membership`,
       "metadata[email]": user.email,
       "subscription_data[metadata][email]": user.email,
@@ -218,12 +293,12 @@ async function handleWebhook(req, res) {
   if (event.type === "checkout.session.completed" && object && object.mode === "subscription") {
     const customer = typeof object.customer === "string" ? object.customer : ""
     const paid = object.payment_status === "paid" || object.payment_status === "no_payment_required"
-    const email = object.customer_details && object.customer_details.email || object.metadata && object.metadata.email || ""
-    if (paid && /^cus_[A-Za-z0-9]+$/.test(customer)) {
+    const email = plainEmail(object.metadata && object.metadata.email || object.customer_details && object.customer_details.email || "")
+    if (paid && email && /^cus_[A-Za-z0-9]+$/.test(customer)) {
       try {
         const result = await stripe(`/customers/${customer}`, {
           method: "POST",
-          body: { "metadata[email]": String(email).slice(0, 120) },
+          body: { email, "metadata[email]": email },
         })
         if (!result.ok) return send(res, 500, { message: "Payment confirmation could not be saved." })
       } catch {

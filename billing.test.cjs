@@ -123,6 +123,7 @@ async function main() {
     calls.push({ url: target, body: opts.body, method: opts.method || "GET" })
     if (target.includes("/auth/v1/user")) return jsonResponse(200, { email: "member@example.com", id: "user-1" })
     if (target.includes("/v1/customers?")) return jsonResponse(200, { data: [] })
+    if (target.endsWith("/v1/customers")) return jsonResponse(200, { id: "cus_new" })
     if (target.endsWith("/v1/checkout/sessions")) {
       return jsonResponse(200, { url: "https://checkout.stripe.com/c/pay/cs_test_a" })
     }
@@ -139,7 +140,9 @@ async function main() {
   assert.match(sent.body, new RegExp(`line_items%5B0%5D%5Bprice%5D=${PRICE}`))
   assert.match(sent.body, new RegExp(`discounts%5B0%5D%5Bcoupon%5D=${COUPON}`))
   assert.doesNotMatch(sent.body, /price_evil/)
-  assert.match(sent.body, /success_url=http%3A%2F%2F127.0.0.1%3A3921%2Fmembership%3Fpaid%3D1/)
+  assert.match(sent.body, /customer=cus_new/)
+  assert.doesNotMatch(sent.body, /customer_email/)
+  assert.match(sent.body, /success_url=http%3A%2F%2F127.0.0.1%3A3921%2Fmembership%3Fpaid%3D1%26session_id%3D%7BCHECKOUT_SESSION_ID%7D/)
 
   global.fetch = async (url) => {
     if (String(url).includes("/auth/v1/user")) return jsonResponse(200, { email: "member@example.com", id: "user-1" })
@@ -164,6 +167,60 @@ async function main() {
     return jsonResponse(200, { data: [] })
   }
   assert.equal(await billing.memberFor("member@example.com"), false)
+  global.fetch = async (url) => {
+    if (String(url).includes("/v1/customers?")) return jsonResponse(200, { data: [{ id: "cus_trial" }] })
+    if (String(url).includes("/v1/subscriptions?")) return jsonResponse(200, { data: [{ id: "sub_trial", status: "trialing" }] })
+    throw new Error(`unexpected membership request ${url}`)
+  }
+  assert.equal(await billing.memberFor("member@example.com"), true)
+  global.fetch = async (url) => {
+    const target = String(url)
+    if (target.includes("/v1/customers?")) return jsonResponse(200, { data: [] })
+    if (target.includes("/v1/subscriptions/search")) return jsonResponse(200, { data: [{ id: "sub_meta", status: "active" }] })
+    throw new Error(`unexpected membership request ${target}`)
+  }
+  assert.equal(await billing.memberFor("member@example.com"), true)
+  const confirmCalls = []
+  global.fetch = async (url, opts = {}) => {
+    const target = String(url)
+    confirmCalls.push({ url: target, body: opts.body })
+    if (target.includes("/auth/v1/user")) return jsonResponse(200, { email: "member@example.com", id: "user-1" })
+    if (target.endsWith("/v1/checkout/sessions/cs_test_paid")) {
+      return jsonResponse(200, {
+        mode: "subscription",
+        payment_status: "paid",
+        customer: "cus_paid",
+        subscription: "sub_paid",
+        metadata: { email: "member@example.com" },
+        client_reference_id: "user-1",
+      })
+    }
+    if (target.endsWith("/v1/checkout/sessions/cs_test_other")) {
+      return jsonResponse(200, {
+        mode: "subscription",
+        payment_status: "paid",
+        customer: "cus_other",
+        subscription: "sub_other",
+        metadata: { email: "other@example.com" },
+        client_reference_id: "other-user",
+      })
+    }
+    if (target.endsWith("/v1/subscriptions/sub_paid")) return jsonResponse(200, { id: "sub_paid", status: "trialing" })
+    if (target.endsWith("/v1/customers/cus_paid")) return jsonResponse(200, { id: "cus_paid" })
+    throw new Error(`unexpected confirm request ${target}`)
+  }
+  const confirmedAccess = await call({
+    headers: headers({ cookie: sessionCookie(), "x-real-ip": "198.51.100.80" }),
+    body: JSON.stringify({ action: "confirm", sessionId: "cs_test_paid" }),
+  })
+  assert.equal(confirmedAccess.status, 200)
+  assert.equal(confirmedAccess.body.member, true)
+  assert.match(confirmCalls.find((row) => row.url.endsWith("/v1/customers/cus_paid")).body, /email=member%40example.com/)
+  const foreignAccess = await call({
+    headers: headers({ cookie: sessionCookie(), "x-real-ip": "198.51.100.81" }),
+    body: JSON.stringify({ action: "confirm", sessionId: "cs_test_other" }),
+  })
+  assert.equal(foreignAccess.body.member, false)
 
   const raw = JSON.stringify({
     id: "evt_1",
@@ -209,6 +266,7 @@ async function main() {
   assert.equal(confirmed.body.received, true)
   assert.match(updates[0].url, /\/v1\/customers\/cus_123$/)
   assert.match(updates[0].body, /metadata%5Bemail%5D=member%40example.com/)
+  assert.match(updates[0].body, /email=member%40example.com/)
 
   billing.resetBillingLimits()
   global.fetch = async (url) => {
