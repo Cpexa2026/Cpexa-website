@@ -30,8 +30,12 @@ export const motionCss = `
   a:active, button:active, .btn:active, .chip:active, .tab:active { transform: translateY(0) scale(.98); }
   .btn span, .text-link span { display: inline-block; transition: transform .2s cubic-bezier(.22,.61,.36,1); }
   .btn:hover span, .btn.is-pointed span, .text-link:hover span, .text-link.is-pointed span { transform: translate(3px, -2px); }
-  :is(#nav a, .footer-links a, .utility a, .text-link):is(:hover, :focus-visible, .is-pointed),
   #nav a[aria-current="page"] { box-shadow: inset 0 -2px 0 #b99342; }
+  :is(a, button, summary, [role="button"], .chip, .tab, .service-item, .resource-card, .event-row, .benefit, .text-link):is(:hover, :focus-visible, .is-pointed):not(.flip-card, .flip-toggle, .flip-return, .skip, .close, .menu),
+  #nav a:is(:hover, :focus-visible, .is-pointed),
+  .btn:is(:hover, :focus-visible, .is-pointed) {
+    box-shadow: 0 0 0 1px #e6c783, 0 0 18px 2px rgba(230,199,131,.55), 0 16px 32px rgba(4,45,67,.18);
+  }
   .form-status.is-speaking:not(:empty) { animation: cpexa-fade .32s ease both; }
 }
 @keyframes cpexa-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
