@@ -192,11 +192,60 @@ async function remember(req, res, question, answer) {
     { role: "user", text: textOf(question, 1200) },
     { role: "assistant", text: textOf(answer, 1200) },
   ]).slice(-12)
-  if (found.ok && found.rows[0]) {
-    await db("PATCH", `member_threads?id=eq.${found.rows[0].id}`, { messages, updated_at: new Date().toISOString() })
-    return
+  let threadId = found.ok && found.rows[0] ? found.rows[0].id : ""
+  if (threadId) await db("PATCH", `member_threads?id=eq.${threadId}`, { messages, updated_at: new Date().toISOString() })
+  else {
+    const created = await db("POST", "member_threads", { email: user.email, title, messages, updated_at: new Date().toISOString() })
+    threadId = created.rows[0] && created.rows[0].id
   }
-  await db("POST", "member_threads", { email: user.email, title, messages, updated_at: new Date().toISOString() })
+  if (prefs.study && threadId) {
+    try {
+      await archiveThread(user.email, threadId)
+    } catch {
+      /* Chat continues when the archive is down. The daily pass retries. */
+    }
+  }
+}
+
+function referenceFor(threadId) {
+  const digest = crypto.createHash("sha256").update(String(threadId)).digest()
+  let code = "CPEXA-"
+  for (let i = 0; i < 8; i += 1) code += ALPHABET[digest[i] % ALPHABET.length]
+  return code
+}
+
+function studyFiles(reference, thread, email) {
+  const messages = thread.messages.map((item) => ({
+    role: item.role === "assistant" ? "assistant" : "member",
+    text: String(item.text || "").split(email).join("a member"),
+  }))
+  const transcript = [`Reference: ${reference}`, "", ...messages.map((item) => `${item.role === "assistant" ? "CPEXA" : "Member"}: ${item.text}`)].join("\n")
+  const record = JSON.stringify({ reference, updatedAt: thread.updatedAt || "", messages })
+  return { transcript, record }
+}
+
+async function uploadStudy(path, body, mode) {
+  const uploaded = await fetch("https://content.dropboxapi.com/2/files/upload", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${dropboxToken()}`,
+      "Content-Type": "application/octet-stream",
+      "Dropbox-API-Arg": JSON.stringify({ path, mode, autorename: false, mute: true }),
+    },
+    body,
+    signal: AbortSignal.timeout(12000),
+  })
+  return uploaded.ok || uploaded.status === 409
+}
+
+async function recordArchive(reference, email, threadId, status) {
+  await db("POST", "member_archives?on_conflict=reference", {
+    reference,
+    email,
+    thread_id: threadId,
+    status,
+    archived_at: status === "archived" ? new Date().toISOString() : null,
+  })
 }
 
 async function archiveThread(email, id) {
@@ -204,28 +253,56 @@ async function archiveThread(email, id) {
   if (!prefs.study) return { ok: false, message: "Staff study is off for this account." }
   const thread = await threadFor(email, id)
   if (!thread) return { ok: false, message: "That conversation is not on this account." }
-  const reference = referenceCode()
-  const transcript = [`Reference: ${reference}`, "", ...thread.messages.map((item) => `${item.role === "assistant" ? "CPEXA" : "Member"}: ${item.text}`)].join("\n").split(email).join("a member")
+  const prior = await db("GET", `member_archives?thread_id=eq.${id}&select=reference,status,archived_at&limit=1`)
+  const existing = prior.ok ? prior.rows[0] : null
+  if (existing && existing.status === "archived" && existing.archived_at && thread.updatedAt && existing.archived_at >= thread.updatedAt) {
+    return { ok: true, already: true, reference: existing.reference }
+  }
+  const reference = referenceFor(id)
+  const files = studyFiles(reference, thread, email)
   if (!dropboxToken()) {
-    await db("POST", "member_archives?on_conflict=reference", { reference, email, status: "waiting", archived_at: null })
+    await recordArchive(reference, email, id, "waiting")
     return { ok: false, waiting: true, reference, message: "The study archive is not connected. The conversation is waiting and can be sent again." }
   }
-  const uploaded = await fetch("https://content.dropboxapi.com/2/files/upload", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${dropboxToken()}`,
-      "Content-Type": "application/octet-stream",
-      "Dropbox-API-Arg": JSON.stringify({ path: `/cpexa-study/${reference}.txt`, mode: "add", autorename: false, mute: true }),
-    },
-    body: transcript,
-    signal: AbortSignal.timeout(12000),
-  })
-  if (!uploaded.ok && uploaded.status !== 409) {
-    await db("POST", "member_archives?on_conflict=reference", { reference, email, status: "waiting", archived_at: null })
+  const mode = existing && existing.status === "archived" ? "overwrite" : "add"
+  try {
+    const textOk = await uploadStudy(`/cpexa-study/${reference}.txt`, files.transcript, mode)
+    const jsonOk = await uploadStudy(`/cpexa-study/${reference}.json`, files.record, mode)
+    if (!textOk || !jsonOk) {
+      await recordArchive(reference, email, id, "waiting")
+      return { ok: false, waiting: true, reference, message: "The study archive could not be reached. Chat is unchanged and the archive can be sent again." }
+    }
+  } catch {
+    await recordArchive(reference, email, id, "waiting")
     return { ok: false, waiting: true, reference, message: "The study archive could not be reached. Chat is unchanged and the archive can be sent again." }
   }
-  await db("POST", "member_archives?on_conflict=reference", { reference, email, status: "archived", archived_at: new Date().toISOString() })
+  await recordArchive(reference, email, id, "archived")
   return { ok: true, reference }
+}
+
+async function settleArchives() {
+  if (!ready()) return { sent: 0 }
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const found = await db("GET", `member_threads?updated_at=lt.${encodeURIComponent(cutoff)}&select=id,email&order=updated_at.asc&limit=20`)
+  const waiting = await db("GET", "member_archives?status=eq.waiting&select=thread_id,email&limit=20")
+  const jobs = []
+  if (found.ok) found.rows.forEach((row) => jobs.push(row))
+  if (waiting.ok) waiting.rows.forEach((row) => jobs.push({ id: row.thread_id, email: row.email }))
+  let sent = 0
+  const seen = new Set()
+  for (const job of jobs) {
+    if (!job.id || !job.email || seen.has(job.id)) continue
+    seen.add(job.id)
+    const prefs = await preferences(job.email)
+    if (!prefs.study) continue
+    try {
+      const result = await archiveThread(job.email, job.id)
+      if (result.ok && !result.already) sent += 1
+    } catch {
+      /* The next daily pass retries. */
+    }
+  }
+  return { sent }
 }
 
 async function countView(pathname) {
@@ -354,5 +431,6 @@ module.exports = {
   stepRequired,
   stepValid,
   archiveThread,
+  settleArchives,
   preferences,
 }

@@ -85,6 +85,34 @@ module.exports = async (req, res) => {
     }
     return
   }
+  if (url.pathname === "/api/member-archive") {
+    if (req.method !== "GET" && req.method !== "POST") {
+      res.setHeader("Allow", "GET, POST")
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    const cronSecret = String(process.env.CRON_SECRET || "").trim()
+    if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
+      res.statusCode = 401
+      res.end()
+      return
+    }
+    try {
+      const result = await require("./member.cjs").settleArchives()
+      res.setHeader("Content-Type", "application/json; charset=utf-8")
+      res.setHeader("Cache-Control", "no-store")
+      res.statusCode = 200
+      res.end(JSON.stringify(result))
+    } catch {
+      if (!res.writableEnded) {
+        res.statusCode = 200
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.end(JSON.stringify({ sent: 0 }))
+      }
+    }
+    return
+  }
   if (url.pathname === "/api/account") {
     if (req.method !== "POST") {
       res.setHeader("Allow", "POST")

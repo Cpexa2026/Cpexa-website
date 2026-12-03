@@ -119,8 +119,11 @@ global.fetch = async (url, options = {}) => {
   if (target.includes("content.dropboxapi.com")) {
     const arg = JSON.parse(options.headers["Dropbox-API-Arg"])
     const contents = String(options.body)
-    if (dropbox.length) return { ok: false, status: 409, async text() { return "conflict" } }
-    dropbox.push({ path: arg.path, contents })
+    const index = dropbox.findIndex((file) => file.path === arg.path)
+    if (index >= 0 && arg.mode !== "overwrite") return { ok: false, status: 409, async text() { return "conflict" } }
+    const file = { path: arg.path, contents }
+    if (index >= 0) dropbox[index] = file
+    else dropbox.push(file)
     return { ok: true, status: 200, async json() { return { path_display: arg.path } } }
   }
   if (target.includes("api.resend.com/emails")) {
@@ -144,9 +147,12 @@ global.fetch = async (url, options = {}) => {
     return { ok: true, status: 201, async json() { return [threads[index >= 0 ? index : threads.length - 1]] } }
   }
   if (target.includes("/rest/v1/member_archives")) {
+    if (method === "GET") return { ok: true, status: 200, async json() { return rowsFor(target, archives) } }
     const row = JSON.parse(options.body)
-    archives.push(row)
-    return { ok: true, status: 201, async json() { return [row] } }
+    const index = archives.findIndex((item) => item.reference === row.reference || (row.thread_id && item.thread_id === row.thread_id))
+    if (index >= 0) archives[index] = { ...archives[index], ...row }
+    else archives.push(row)
+    return { ok: true, status: 201, async json() { return [index >= 0 ? archives[index] : row] } }
   }
   if (target.includes("/rest/v1/page_views")) {
     if (method === "GET") return { ok: true, status: 200, async json() { return rowsFor(target, views) } }
@@ -251,12 +257,27 @@ async function main() {
   const archived = await memberCall("archive", { id: threads[0].id })
   assert.equal(archived.body.ok, true)
   assert.match(archived.body.reference, /^CPEXA-/)
-  assert.equal(dropbox[0].contents.includes("guest@example.com"), false)
-  assert.match(dropbox[0].contents, /CPEXA-/)
+  assert.equal(dropbox.length, 2)
+  const transcript = dropbox.find((file) => file.path.endsWith(".txt"))
+  const record = dropbox.find((file) => file.path.endsWith(".json"))
+  assert.equal(transcript.contents.includes("guest@example.com"), false)
+  assert.equal(record.contents.includes("guest@example.com"), false)
+  assert.match(transcript.contents, /CPEXA-/)
+  assert.equal(JSON.parse(record.contents).reference, archived.body.reference)
   assert.equal(archives.at(-1).email, "guest@example.com")
   const duplicate = await memberCall("archive", { id: threads[0].id })
   assert.equal(duplicate.body.ok, true)
-  assert.equal(dropbox.length, 1)
+  assert.equal(duplicate.body.already, true)
+  assert.equal(dropbox.length, 2)
+  threads[0].updated_at = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString()
+  archives[0].status = "waiting"
+  archives[0].archived_at = null
+  const settled = await memberApi.settleArchives()
+  assert.equal(settled.sent, 1)
+  assert.equal(dropbox.length, 2)
+  const cron = await call({ method: "GET", url: "/api/member-archive", headers: { host: "127.0.0.1:3955" } })
+  assert.equal(cron.status, 200)
+  assert.equal(cron.body.sent, 0)
 
   const portal = await call({
     url: "/api/billing",

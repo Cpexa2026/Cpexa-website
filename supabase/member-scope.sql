@@ -22,9 +22,13 @@ create table if not exists public.member_threads (
 create table if not exists public.member_archives (
   reference text primary key,
   email text not null default '',
+  thread_id uuid,
   status text not null default 'waiting',
   archived_at timestamptz
 );
+
+alter table public.member_archives add column if not exists thread_id uuid;
+create unique index if not exists member_archives_thread_id on public.member_archives (thread_id);
 
 create table if not exists public.page_views (
   path text not null,

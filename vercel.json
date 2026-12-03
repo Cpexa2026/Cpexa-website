@@ -1,5 +1,6 @@
 {
   "buildCommand": "node build.cjs",
   "installCommand": "npm install",
-  "framework": null
+  "framework": null,
+  "crons": [{ "path": "/api/member-archive", "schedule": "0 13 * * *" }]
 }
