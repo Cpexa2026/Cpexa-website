@@ -80,3 +80,19 @@ In the same Vercel project, set `CPEXA_PERSON_EMAIL` to the mailbox a visitor sh
 In the Vercel project owned by webdev@cpexa.com, set `OPENAI_API_KEY`. The server uses `gpt-4o-mini` unless `OPENAI_MODEL` is `gpt-4.1-mini`, `gpt-4.1-nano`, or `gpt-5-mini`. Without the key, the same FAQ answers are returned directly.
 
 Questions from another site are refused. Each browser gets 8 questions an hour and 20 a day, with a few seconds between them. An instance stops calling OpenAI after 40 model replies in an hour and serves the FAQ text instead. Set a monthly budget on the OpenAI account as well. That budget is the hard stop if a bot farm gets past the site limits.
+
+## Member viewing, conversations, and staff checks
+
+Run `supabase/member-scope.sql` in the Supabase SQL editor before profile choices, saved conversations, the study archive, or page counts can be stored. The service role is the only writer. Anonymous and signed-in clients have no grants on those tables.
+
+An active membership opens event viewing. A ticket does not. The server mints a viewing link that expires in two hours and returns only an `https://iframe.videodelivery.net/` address. Hiding the gallery row stops new links. When staff open the gallery, finished Cloudflare recordings are added once with a title, date, description, thumbnail, and length. Staff can hide a recording and publish it again.
+
+A member who turns on saved history can reopen that thread on another device. Turning off saved history means the next answer is not stored. Staff study is a separate choice. A conversation approved for study is written to the client Dropbox at `/cpexa-study/<reference>.txt` after it is closed. The file uses the reference number. The email stays in `member_archives` and is not placed in the file. Set `DROPBOX_ACCESS_TOKEN` in Vercel and redeploy. If Dropbox is down, the chat continues and the archive can be sent again. A duplicate upload is treated as already archived.
+
+A human-assistance note emails rondadj@cpexa.com and includes a reference such as `CPEXA-XXXX`. Staff reply by email. The site does not open a case desk.
+
+Page counts are a path and a day total. Owners see them on the staff overview. When `RESEND_API_KEY` and `RESEND_FROM` are both set, an owner confirms a code emailed to the owner address before the staff page opens. Password reset mail stays on Supabase.
+
+The structured staff editor is the place for routine page text, resources, and events. The page designer at `/admin/pages` can replace a current page until Restore. Publishing Contact, Events, or Ask from that designer replaces the form, the event list, or the question tool.
+
+CPEXA supplies the remaining resources, the Houston venue and agenda, and the counsel-written Privacy and Terms. The site does not invent those.

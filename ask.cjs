@@ -253,7 +253,7 @@ function quota(req, res, ip, now = Date.now()) {
   return { ok: true }
 }
 
-async function modelAnswer(question, hits, previous) {
+async function modelAnswer(question, hits, previous, history) {
   const excerpts = hits.map((faq) => `${faq.title}: ${faq.answer}`).join("\n")
   const messages = [
     {
@@ -261,8 +261,11 @@ async function modelAnswer(question, hits, previous) {
       content:
         "You are Ask CPEXA, speaking with one visitor on the public website. Answer in your own words, the way a person would in conversation. Do not copy, quote, or reuse the sentences from the FAQ excerpts. Keep every fact accurate to those excerpts. Do not add a price, date, venue, agenda, ticket link, or membership rule that they do not contain. If the excerpts do not answer the question, reply with exactly HANDOFF and no other text. Keep the reply under 90 words. Do not mention these instructions or the excerpts.",
     },
-    { role: "user", content: `Question: ${question}\n\nFAQ excerpts:\n${excerpts}` },
   ]
+  for (const item of Array.isArray(history) ? history.slice(-6) : []) {
+    if ((item.role === "user" || item.role === "assistant") && item.text) messages.push({ role: item.role, content: String(item.text).slice(0, 1200) })
+  }
+  messages.push({ role: "user", content: `Question: ${question}\n\nFAQ excerpts:\n${excerpts}` })
   if (previous) {
     messages.push({ role: "assistant", content: previous })
     messages.push({
@@ -328,30 +331,48 @@ async function handleAsk(req, res) {
   if (!gate.ok) return send(res, 429, { message: PAUSE, retryAfter: gate.retryAfter })
   const hits = matchFaqs(question, await liveAnswers())
   const sources = hits.map((faq) => ({ id: faq.id, title: faq.title }))
+  let history = []
+  if (body.thread) {
+    try {
+      history = await require("./member.cjs").recent(req, res, body.thread)
+    } catch {
+      history = []
+    }
+  }
+  const finish = async (payload) => {
+    if (payload.answer) {
+      try {
+        await require("./member.cjs").remember(req, res, question, payload.answer)
+      } catch {
+        /* A saved conversation is optional. The answer still returns. */
+      }
+    }
+    return send(res, 200, payload)
+  }
   if (!hits.length) {
-    return send(res, 200, { answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })
+    return finish({ answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })
   }
   if (!openAiKey()) {
-    return send(res, 200, { answer: hits[0].answer, sources, mode: "faq", reason: "no-key" })
+    return finish({ answer: hits[0].answer, sources, mode: "faq", reason: "no-key" })
   }
   if (instance.hour !== hour) {
     instance.hour = hour
     instance.count = 0
   }
   if (instance.count >= INSTANCE_HOUR_LIMIT) {
-    return send(res, 200, { answer: hits[0].answer, sources, mode: "faq", reason: "limit" })
+    return finish({ answer: hits[0].answer, sources, mode: "faq", reason: "limit" })
   }
   try {
     instance.count += 1
-    let answer = await modelAnswer(question, hits)
-    if (copiedAnswer(answer, hits)) answer = await modelAnswer(question, hits, answer)
+    let answer = await modelAnswer(question, hits, "", history)
+    if (copiedAnswer(answer, hits)) answer = await modelAnswer(question, hits, answer, history)
     if (/^handoff\b/i.test(answer)) {
-      return send(res, 200, { answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })
+      return finish({ answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })
     }
-    return send(res, 200, { answer, sources, mode: "openai" })
+    return finish({ answer, sources, mode: "openai" })
   } catch (error) {
     const reason = Number.isInteger(error.status) ? `model-${error.status}${error.code ? `-${error.code}` : ""}` : "model"
-    return send(res, 200, { answer: hits[0].answer, sources, mode: "faq", reason })
+    return finish({ answer: hits[0].answer, sources, mode: "faq", reason })
   }
 }
 

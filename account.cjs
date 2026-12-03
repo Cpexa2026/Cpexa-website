@@ -299,6 +299,7 @@ async function handleAccount(req, res) {
 module.exports = {
   handleAccount,
   currentUser,
+  paymentState,
   staffRole,
   assignedRole,
   staffAssignments,

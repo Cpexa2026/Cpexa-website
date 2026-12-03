@@ -59,6 +59,32 @@ module.exports = async (req, res) => {
     }
     return
   }
+  if (url.pathname === "/api/member") {
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST")
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    try {
+      req.bodyText = await readBody(req, 8000)
+    } catch (error) {
+      res.statusCode = error.status || 400
+      res.setHeader("Content-Type", "application/json; charset=utf-8")
+      res.end(JSON.stringify({ message: "That request could not be read." }))
+      return
+    }
+    try {
+      await require("./member.cjs").handleMember(req, res)
+    } catch {
+      if (!res.writableEnded) {
+        res.statusCode = 500
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.end(JSON.stringify({ message: "Member access could not be reached." }))
+      }
+    }
+    return
+  }
   if (url.pathname === "/api/account") {
     if (req.method !== "POST") {
       res.setHeader("Allow", "POST")
@@ -350,6 +376,13 @@ module.exports = async (req, res) => {
       return
     }
   }
+  if (url.pathname === "/member-live.mjs") {
+    res.setHeader("Content-Type", "text/javascript; charset=utf-8")
+    res.statusCode = 200
+    if (req.method === "HEAD") res.end()
+    else res.end(fs.readFileSync(path.join(__dirname, "member-live.mjs")))
+    return
+  }
   if (url.pathname === "/hero-motion.mjs" || url.pathname === "/interact-motion.mjs") {
     res.setHeader("Content-Type", "text/javascript; charset=utf-8")
     res.statusCode = 200
@@ -358,6 +391,9 @@ module.exports = async (req, res) => {
     return
   }
   res.statusCode = 200
+  if (req.method === "GET") {
+    require("./member.cjs").countView(url.pathname).catch(() => {})
+  }
   if (req.method === "HEAD") {
     res.end()
     return

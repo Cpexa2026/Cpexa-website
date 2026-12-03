@@ -165,7 +165,11 @@ function canWrite(role, kind) {
 
 async function sectionFor(role, section, id) {
   const workspace = require("./workspace.cjs")
-  if (section === "overview") return overview(role)
+  if (section === "overview") {
+    const home = overview(role)
+    if (role === "owner") home.visits = await require("./member.cjs").visitSummary()
+    return home
+  }
   if (section === "content") {
     const saved = await workspace.list("page")
     const answersSaved = role === "owner" ? await workspace.list("answer") : { connected: saved.connected, rows: [] }
@@ -211,12 +215,18 @@ async function sectionFor(role, section, id) {
       }
     }
     const saved = await workspace.list("gallery")
+    let sync = { added: 0, message: "" }
+    try {
+      sync = await require("./events.cjs").syncGallery()
+    } catch {
+      sync = { added: 0, message: "" }
+    }
     return {
       connected: saved.connected,
       broadcast: catalog.broadcast,
       rows: catalog.recordings,
       saved: saved.rows || [],
-      note: saved.connected ? "A past online event appears here. A recording note is a title and a description. This screen does not upload a video or play one." : STORAGE,
+      note: saved.connected ? `Finished recordings are checked when this section opens. ${sync.message || "A hidden recording stays hidden."}` : STORAGE,
     }
   }
   if (section === "members") return members()
@@ -282,6 +292,10 @@ async function handleStaff(req, res) {
   }
   const role = user && await require("./account.cjs").assignedRole(user.email)
   if (!user || !role) return send(res, 401, { message: SIGN_IN })
+  const member = require("./member.cjs")
+  if (role === "owner" && member.stepRequired() && !member.stepValid(req, user.email)) {
+    return send(res, 200, { step: true, message: "Enter the sign-in code sent to the owner email." })
+  }
   if (section === "image") {
     if (role !== "owner" && role !== "editor") return send(res, 403, { message: DENIED })
     try {

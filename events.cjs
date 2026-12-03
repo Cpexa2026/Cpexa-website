@@ -201,8 +201,96 @@ async function loadCatalog() {
   return body
 }
 
+function videoUid(value) {
+  const uid = String(value || "").trim()
+  return /^[a-z0-9]{16,64}$/i.test(uid) ? uid : ""
+}
+
+async function listReadyVideos() {
+  if (!accountId() || !streamToken()) return []
+  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream?per_page=40`, {
+    headers: { Authorization: `Bearer ${streamToken()}` },
+    signal: AbortSignal.timeout(12000),
+  })
+  if (!response.ok) return []
+  const payload = await response.json().catch(() => null)
+  const rows = payload && payload.success === true && Array.isArray(payload.result) ? payload.result : []
+  return rows.flatMap((row) => {
+    const uid = videoUid(row && row.uid)
+    if (!uid || !row.readyToStream) return []
+    const meta = row.meta && typeof row.meta === "object" ? row.meta : {}
+    return [{
+      uid,
+      name: eventName(meta.name || row.meta && row.meta.name || ""),
+      liveInput: videoUid(row.liveInput),
+      duration: Number(row.duration) > 0 ? Math.round(Number(row.duration)) : 0,
+      thumbnail: typeof row.thumbnail === "string" && row.thumbnail.startsWith("https://") ? row.thumbnail : "",
+    }]
+  })
+}
+
+function sameName(left, right) {
+  return eventName(left).toLowerCase() !== "" && eventName(left).toLowerCase() === eventName(right).toLowerCase()
+}
+
+async function playbackFor(eventId) {
+  const id = publicId(eventId)
+  if (!id) return { ok: false, message: "That event is not on the published list." }
+  const catalog = await loadCatalog()
+  const event = [...(catalog.events || []), ...(catalog.recordings || [])].find((item) => item.id === id)
+  if (!event) return { ok: false, message: "That event is not on the published list." }
+  const videos = await listReadyVideos()
+  const video = videos.find((item) => sameName(item.name, event.name) || item.liveInput === id)
+  if (!video) return { ok: false, message: "Playback is not ready for this event." }
+  const workspace = require("./workspace.cjs")
+  const saved = await workspace.list("gallery")
+  const hidden = (saved.rows || []).find((row) => row.id === `replay-${video.uid.slice(0, 12)}` && row.status !== "published")
+  if (hidden) return { ok: false, message: "This recording is hidden." }
+  const exp = Math.floor(Date.now() / 1000) + 2 * 60 * 60
+  const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId()}/stream/${video.uid}/token`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${streamToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ exp }),
+    signal: AbortSignal.timeout(12000),
+  })
+  const payload = await response.json().catch(() => null)
+  const token = payload && payload.result && typeof payload.result.token === "string" ? payload.result.token : ""
+  if (!response.ok || !/^[A-Za-z0-9_-]{20,800}$/.test(token)) return { ok: false, message: "Playback is not ready for this event." }
+  return { ok: true, iframe: `https://iframe.videodelivery.net/${token}`, expires: new Date(exp * 1000).toISOString() }
+}
+
+async function syncGallery() {
+  if (streamGate() !== "ready") return { added: 0, message: "Cloudflare Stream is not connected." }
+  const videos = await listReadyVideos()
+  const catalog = await loadCatalog()
+  const workspace = require("./workspace.cjs")
+  const saved = await workspace.list("gallery")
+  const known = new Set((saved.rows || []).map((row) => row.id))
+  let added = 0
+  for (const video of videos) {
+    const id = `replay-${video.uid.slice(0, 12)}`
+    if (known.has(id)) continue
+    const event = [...(catalog.recordings || []), ...(catalog.events || [])].find((item) => sameName(item.name, video.name) || video.liveInput === item.id)
+    if (!event) continue
+    const minutes = video.duration ? `${Math.max(1, Math.round(video.duration / 60))} min` : "Length pending"
+    const row = await workspace.save({
+      kind: "gallery",
+      id,
+      title: event.name,
+      body: `${event.label || "Date to be confirmed"}. ${minutes}.`,
+      status: "published",
+      extra: "Recording",
+    }, "gallery@cpexa.com")
+    if (row.connected) {
+      known.add(id)
+      added += 1
+    }
+  }
+  return { added, message: added ? `${added} recording${added === 1 ? "" : "s"} added to the gallery.` : "No new recording is ready." }
+}
+
 async function handleEvents(req, res) {
   return send(res, 200, await loadCatalog())
 }
 
-module.exports = { handleEvents, loadCatalog, resetEventsCache }
+module.exports = { handleEvents, loadCatalog, resetEventsCache, playbackFor, syncGallery }

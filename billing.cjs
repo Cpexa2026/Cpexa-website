@@ -200,7 +200,7 @@ async function handleBilling(req, res) {
   } catch {
     return send(res, 400, { message: "Payment could not read that request." })
   }
-  if (!body || (body.action !== "checkout" && body.action !== "confirm")) return send(res, 400, { message: "Payment could not read that request." })
+  if (!body || (body.action !== "checkout" && body.action !== "confirm" && body.action !== "portal")) return send(res, 400, { message: "Payment could not read that request." })
   if (!paymentsConfigured()) return send(res, 200, { connected: false, message: NOT_OPEN })
   if (!allowAttempt(clientIp(req))) return send(res, 429, { message: PAUSE })
   const origin = siteOrigin(req)
@@ -212,6 +212,18 @@ async function handleBilling(req, res) {
     return send(res, 200, { connected: true, message: UNREACHABLE })
   }
   if (!user || !user.email) return send(res, 200, { connected: true, message: SIGN_IN })
+  if (body.action === "portal") {
+    try {
+      const customer = await customerFor(user.email)
+      if (!customer) return send(res, 200, { connected: true, message: "Payment is confirmed before the billing page opens." })
+      const result = await stripe("/billing_portal/sessions", { method: "POST", body: { customer, return_url: `${origin}/members/account` } })
+      const portal = result.payload && result.payload.url
+      if (!result.ok || !/^https:\/\/billing\.stripe\.com\//.test(String(portal || ""))) return send(res, 200, { connected: true, message: FAILED })
+      return send(res, 200, { connected: true, url: portal })
+    } catch {
+      return send(res, 200, { connected: true, message: UNREACHABLE })
+    }
+  }
   if (body.action === "confirm") {
     try {
       const member = await confirmCheckout(user, body.sessionId)

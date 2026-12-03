@@ -94,7 +94,7 @@ function allowAttempt(ip, now = Date.now()) {
   return true
 }
 
-async function deliver({ name, email, category, message }) {
+async function deliver({ name, email, category, message, reference }) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -105,8 +105,8 @@ async function deliver({ name, email, category, message }) {
       from: fromAddress(),
       to: [CONTACT],
       reply_to: email,
-      subject: `CPEXA website: ${category}`,
-      text: `Name: ${name}\nReply email: ${email}\nCategory: ${category}\n\n${message}\n`,
+      subject: `CPEXA website: ${category}${reference ? ` ${reference}` : ""}`,
+      text: `Name: ${name}\nReply email: ${email}\nCategory: ${category}${reference ? `\nReference: ${reference}` : ""}\n\n${message}\n`,
     }),
     signal: AbortSignal.timeout(12000),
   })
@@ -131,13 +131,29 @@ async function handleContact(req, res) {
   }
   if (!allowAttempt(clientIp(req))) return send(res, 429, { sent: false, reason: "paused", contact: CONTACT, message: PAUSED })
   if (!configured()) return send(res, 200, { sent: false, reason: "unconfigured", contact: CONTACT, message: NOT_CONNECTED })
+  const reference = category === "Human assistance" ? require("./member.cjs").referenceCode() : ""
   try {
-    const ok = await deliver({ name, email, category, message })
+    const ok = await deliver({ name, email, category, message, reference })
     if (!ok) return send(res, 502, { sent: false, reason: "failed", contact: CONTACT, message: FAILED })
   } catch {
     return send(res, 502, { sent: false, reason: "failed", contact: CONTACT, message: FAILED })
   }
-  return send(res, 200, { sent: true, contact: CONTACT, message: SENT })
+  if (reference) {
+    try {
+      const crypto = require("node:crypto")
+      await require("./workspace.cjs").save({
+        kind: "inquiry",
+        id: crypto.randomUUID(),
+        title: reference,
+        body: `${name}\n${email}\n${message}`,
+        status: "published",
+        extra: "New",
+      }, email)
+    } catch {
+      /* The email already carries the reference. */
+    }
+  }
+  return send(res, 200, { sent: true, contact: CONTACT, reference, message: reference ? `${SENT} Your reference is ${reference}.` : SENT })
 }
 
 module.exports = {
