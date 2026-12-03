@@ -116,3 +116,37 @@ The website source is the GitHub history of `Cpexa2026/Cpexa-website`. A source 
 Ongoing copies need a person CPEXA names and a place CPEXA keeps the export. The optional separate backup service is not part of this demonstration. Supabase keeps the recovery copies included in the plan CPEXA chose, and that plan sets the provider limit. The demonstration checks the documented steps. It does not promise that every past change can be recovered.
 
 Backup operator and frequency: CPEXA names the operator. Until then, Studio Thirty can repeat this demonstration. The website source is copied on every push to GitHub.
+
+## Security and reliability
+
+Checked against the live site at 9:19 AM CST on December 3, 2026. `http://www.cpexa.com` redirects to `https://www.cpexa.com`. The response includes strict transport security and nosniff. The public page does not contain the service keys. Those keys stay in the Vercel project. The sign-in cookie is HttpOnly and SameSite=Lax, and it is marked Secure on HTTPS.
+
+Staff access is three roles. An owner can open the overview, content, events, resources, gallery, members, inquiries, and staff sections. An editor can open the overview, content, events, resources, and gallery. A reviewer can open the overview and inquiries. A membership does not grant staff access. When website email is connected, an owner also confirms a six-digit code sent to the owner address. The code expires in ten minutes. The confirmation lasts twelve hours. Member sign-in and password reset stay on Supabase.
+
+Software updates are applied in the source repository and go live when that commit is pushed to `Cpexa2026/Cpexa-website` main. There is no separate vulnerability scanner in this repository. After handoff, the named operator reviews available software-security notices. The optional maintenance plan adds a weekly check and a monthly report only if CPEXA selects it.
+
+The contact form rejects a filled honeypot, requires the visitor's consent, and pauses after five notes an hour from one address or forty notes an hour in total. Ask CPEXA uses a proof of work and pauses after eight questions an hour in one browser, twenty a day, twelve an hour from one address, or forty an hour on the server. A question with a card number or a password is handed to a person and is not stored.
+
+Backups and the restore check are described above. Monitoring of failed archives, deletion, updates, storage, and recovery copies belongs to the operator CPEXA names. This site does not run continuous monitoring.
+
+Proposed retention, for CPEXA to approve before it is applied: saved conversations for 90 days, study archives for 180 days, and page-count rows for 30 days. A member can already delete that account's saved conversations and the matching Dropbox files. Automatic deletion is not running. Provider recovery copies follow each provider's own plan.
+
+Hosting and third parties, for CPEXA approval:
+
+| Record | Where it lives | What leaves CPEXA's site |
+| --- | --- | --- |
+| Website | Vercel, served from the Washington, D.C. region (`iad1`) on this check | The public pages |
+| Accounts, staff records, saved conversations, page counts | The CPEXA Supabase project. The region is the one selected in that project | Sign-in and the service-role writes from the server |
+| Payments | Stripe | Checkout and the billing page |
+| Contact mail and the owner code | Resend, to rondadj@cpexa.com or the owner address | The note or the code |
+| Event checkout | Ticket Tailor | The published event list and checkout |
+| Video | Cloudflare Stream | A two-hour member viewing link |
+| Study archive | The client Dropbox app folder | The transcript and the JSON file, without the email |
+| Approved answers | OpenAI, only when the key is set and the question matches a published answer | The question and recent saved messages for that thread |
+| Staff email | Microsoft 365 at cpexa.com | Nothing from the website host |
+
+The separate hosted test database is the optional Supabase project. This work was checked in a local environment, then released by pushing `main`. A rollback is a push of the previous commit, which returns the previous Vercel deployment. A suspected unauthorized access is reported to the other party without delay, with the known facts, and the available evidence is kept. CPEXA handles member notices. Warranty acknowledgement is within one business day. That is an acknowledgement, and the restore check does not set a maximum recovery time.
+
+Security and incident contact: CPEXA names this person.
+Archive and deletion operator: CPEXA names this person.
+Approved retention record: waiting on CPEXA approval of the 90, 180, and 30 day proposal.
