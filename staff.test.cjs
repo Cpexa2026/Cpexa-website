@@ -130,11 +130,18 @@ async function main() {
   assert.equal(offline.body.saved, false)
 
   const table = []
+  const invites = []
   process.env.SUPABASE_URL = "https://abcdefghijklmnop.supabase.co"
   process.env.SUPABASE_SERVICE_ROLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service.role"
   require("./workspace.cjs").resetWorkspaceCache()
   global.fetch = async (url, options = {}) => {
     const target = String(url)
+    if (target.includes("/auth/v1/invite")) {
+      const sent = JSON.parse(options.body)
+      invites.push({ email: sent.email, redirect: sent.redirect_to, password: sent.password, authorization: options.headers.Authorization })
+      if (sent.email === "extra@example.com") return { ok: false, status: 422, async json() { return { msg: "A user with this email address has already been registered" } } }
+      return { ok: true, status: 200, async json() { return { id: "user-1" } } }
+    }
     if (target.includes("/auth/v1/user")) return { ok: true, status: 200, async json() { return { email } } }
     if (target.includes("/storage/v1/")) return { ok: true, status: 200, async json() { return {} } }
     if (!target.includes("/rest/v1/staff_workspace")) throw new Error(target)
@@ -174,14 +181,25 @@ async function main() {
   const saved = await post("save", email, { kind: "page", id: "home", title: "Expertise that moves", body: "A published deck.", status: "published" })
   assert.equal(saved.body.saved, true)
   assert.equal(saved.body.row.updated_by, undefined)
+  email = "editor@example.com"
+  const editorAccount = await post("save", email, { kind: "staff", id: "nope@example.com", extra: "editor", title: "Nope" })
+  assert.equal(editorAccount.status, 403)
+  assert.equal(invites.length, 0)
   email = "owner@example.com"
   const answer = await post("save", email, { kind: "answer", title: "Card controls", body: "Every program needs a written policy for purchases.", status: "published" })
   assert.equal(answer.body.saved, true)
-  const added = await post("save", email, { kind: "staff", id: "extra@example.com", extra: "editor", title: "extra@example.com" })
+  const added = await post("save", email, { kind: "staff", id: "extra@example.com", extra: "editor", title: "Ada Editor" })
   assert.equal(added.body.saved, true)
+  assert.match(added.body.message, /already has an account/)
+  assert.equal(invites[0].email, "extra@example.com")
+  assert.equal(invites[0].password, undefined)
+  assert.match(invites[0].authorization, /^Bearer eyJ/)
+  assert.equal(invites[0].redirect, "http://127.0.0.1:3921/reset-password")
   const hostLocked = await post("remove", email, { kind: "staff", id: "owner@example.com" })
   assert.equal(hostLocked.status, 400)
-  assert.equal((await post("save", email, { kind: "staff", id: "new1@example.com", extra: "reviewer", title: "new1@example.com" })).body.saved, true)
+  const invited = await post("save", email, { kind: "staff", id: "new1@example.com", extra: "reviewer", title: "New Reviewer" })
+  assert.equal(invited.body.saved, true)
+  assert.match(invited.body.message, /set a password/)
   const full = await post("save", email, { kind: "staff", id: "new2@example.com", extra: "reviewer", title: "new2@example.com" })
   assert.equal(full.status, 400)
   const removed = await post("remove", email, { kind: "staff", id: "new1@example.com" })

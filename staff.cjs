@@ -245,12 +245,12 @@ async function sectionFor(role, section, id) {
   const host = account.staffAssignments().map((row) => ({ role: row.role, email: row.address, source: "host" }))
   const extra = (saved.rows || [])
     .filter((row) => !host.some((item) => item.email === row.id))
-    .map((row) => ({ role: row.extra, email: row.id, source: "workspace" }))
+    .map((row) => ({ role: row.extra, email: row.id, name: row.title && row.title !== row.id ? row.title : "", source: "workspace" }))
   return {
     connected: saved.connected,
     rows: host.concat(extra).slice(0, 5),
     limit: 5,
-    note: saved.connected ? "An email added here can open the staff page after that person signs in. This does not create a password. Assignments stored with the site host stay there." : STORAGE,
+    note: saved.connected ? "Create the account here. The person gets an email to set a password and then signs in on this site. Removing someone takes away staff access and leaves the sign-in in place. The list holds five accounts." : STORAGE,
   }
 }
 
@@ -308,7 +308,7 @@ async function handleStaff(req, res) {
   }
   if (section === "save" || section === "remove") {
     try {
-      return await changeRecord(res, role, user.email, section, body)
+      return await changeRecord(res, req, role, user.email, section, body)
     } catch {
       return send(res, 200, { saved: false, message: UNREACHABLE })
     }
@@ -323,7 +323,7 @@ async function handleStaff(req, res) {
   }
 }
 
-async function changeRecord(res, role, email, action, body) {
+async function changeRecord(res, req, role, email, action, body) {
   const workspace = require("./workspace.cjs")
   const parsed = action === "remove" ? workspace.recordId(body) : workspace.normalize(body)
   if (!parsed.ok) return send(res, 400, { saved: false, message: parsed.message })
@@ -333,6 +333,15 @@ async function changeRecord(res, role, email, action, body) {
     if (reason) return send(res, 400, { saved: false, message: reason })
   }
   if (!workspace.ready()) return send(res, 200, { saved: false, connected: false, message: STORAGE })
+  let accountMessage = ""
+  if (parsed.row.kind === "staff" && action === "save") {
+    const account = require("./account.cjs")
+    const created = await account.createStaffAccount(parsed.row.id, parsed.row.title, account.redirectTo(req))
+    if (!created.ok) return send(res, 200, { saved: false, message: created.message })
+    accountMessage = created.invited
+      ? "An email is on its way so they can set a password and sign in."
+      : "That email already has an account. They can sign in with it, and this role is saved."
+  }
   if (action === "remove") {
     const removed = await workspace.remove(parsed.row.kind, parsed.row.id)
     if (!removed.connected) return send(res, 200, { saved: false, connected: false, message: STORAGE })
@@ -340,7 +349,7 @@ async function changeRecord(res, role, email, action, body) {
   }
   const saved = await workspace.save(parsed.row, email)
   if (!saved.connected) return send(res, 200, { saved: false, connected: false, message: STORAGE })
-  return send(res, 200, { saved: true, row: saved.row })
+  return send(res, 200, { saved: true, row: saved.row, message: accountMessage })
 }
 
 module.exports = {

@@ -25,6 +25,11 @@ function supabaseKey() {
   return /^[\w.-]{20,400}$/.test(value) ? value : ""
 }
 
+function serviceKey() {
+  const value = String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim()
+  return /^[\w.-]{20,800}$/.test(value) ? value : ""
+}
+
 function configured() {
   return Boolean(supabaseUrl() && supabaseKey())
 }
@@ -191,6 +196,29 @@ function redirectTo(req) {
   return `${proto}://${host}/reset-password`
 }
 
+async function createStaffAccount(email, name, redirectTo) {
+  if (!supabaseUrl() || !serviceKey()) return { ok: false, message: "Staff accounts are not connected yet. Nothing was created." }
+  const response = await fetch(`${supabaseUrl()}/auth/v1/invite`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey(),
+      Authorization: `Bearer ${serviceKey()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      data: { full_name: name || email },
+      redirect_to: redirectTo || undefined,
+    }),
+    signal: AbortSignal.timeout(12000),
+  })
+  const payload = await response.json().catch(() => ({}))
+  if (response.ok) return { ok: true, invited: true }
+  const text = `${payload.error_code || ""} ${payload.msg || ""} ${payload.error || ""} ${payload.error_description || ""} ${payload.message || ""}`.toLowerCase()
+  if (text.includes("already") || text.includes("exists") || text.includes("registered")) return { ok: true, invited: false, existing: true }
+  return { ok: false, message: "The staff account could not be created. Try again in a moment." }
+}
+
 async function currentUser(req, res) {
   const saved = readSession(req)
   if (!saved || !configured()) return null
@@ -303,6 +331,8 @@ module.exports = {
   staffRole,
   assignedRole,
   staffAssignments,
+  createStaffAccount,
+  redirectTo,
   resetAccountLimits,
   configured,
   SAVED,
