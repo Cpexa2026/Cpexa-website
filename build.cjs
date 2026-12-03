@@ -25,6 +25,8 @@ fs.mkdirSync(fn + "/builder/src", { recursive: true })
 fs.copyFileSync("builder/src/protected-routes.json", fn + "/builder/src/protected-routes.json")
 fs.copyFileSync("faqs.json", fn + "/faqs.json")
 fs.copyFileSync("site.html", fn + "/site.html")
+fs.copyFileSync("favicon.ico", fn + "/favicon.ico")
+fs.copyFileSync("favicon.png", fn + "/favicon.png")
 fs.copyFileSync("hero-motion.mjs", fn + "/hero-motion.mjs")
 fs.copyFileSync("interact-motion.mjs", fn + "/interact-motion.mjs")
 const runtimeEnv = {}

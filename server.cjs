@@ -7,6 +7,8 @@ const siteHtml = fs.readFileSync(path.join(__dirname, "site.html"), "utf8").repl
 )
 const motion = fs.readFileSync(path.join(__dirname, "hero-motion.mjs"))
 const interact = fs.readFileSync(path.join(__dirname, "interact-motion.mjs"))
+const faviconIco = fs.readFileSync(path.join(__dirname, "favicon.ico"))
+const faviconPng = fs.readFileSync(path.join(__dirname, "favicon.png"))
 
 const headers = {
   "Cache-Control": "public, max-age=0, must-revalidate",
@@ -411,6 +413,14 @@ module.exports = async (req, res) => {
     res.statusCode = 200
     if (req.method === "HEAD") res.end()
     else res.end(fs.readFileSync(path.join(__dirname, "member-live.mjs")))
+    return
+  }
+  if (url.pathname === "/favicon.ico" || url.pathname === "/favicon.png" || url.pathname === "/apple-touch-icon.png") {
+    const ico = url.pathname === "/favicon.ico"
+    res.setHeader("Content-Type", ico ? "image/x-icon" : "image/png")
+    res.statusCode = 200
+    if (req.method === "HEAD") res.end()
+    else res.end(ico ? faviconIco : faviconPng)
     return
   }
   if (url.pathname === "/hero-motion.mjs" || url.pathname === "/interact-motion.mjs") {

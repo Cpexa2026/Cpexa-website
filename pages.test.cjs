@@ -61,6 +61,16 @@ function post(action, email, extra = {}) {
 
 async function main() {
   assert.match(fs.readFileSync("build.cjs", "utf8"), /builder\/src\/protected-routes\.json/)
+  assert.match(fs.readFileSync("build.cjs", "utf8"), /favicon\.png/)
+  const icon = await call({ method: "GET", url: "/favicon.ico" })
+  assert.equal(icon.status, 200)
+  assert.equal(icon.headers["content-type"], "image/x-icon")
+  assert.ok(icon.text.length > 100)
+  const iconPng = await call({ method: "GET", url: "/favicon.png" })
+  assert.equal(iconPng.status, 200)
+  assert.equal(iconPng.headers["content-type"], "image/png")
+  const homeIcon = await call({ method: "GET", url: "/" })
+  assert.match(homeIcon.text, /rel="icon" href="\/favicon\.ico"/)
   const sql = fs.readFileSync("supabase/marketing-pages.sql", "utf8")
   assert.match(sql, /revoke all on table public.marketing_pages from anon, authenticated/)
   assert.match(sql, /published_content is not null/)
