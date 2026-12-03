@@ -163,9 +163,9 @@ async function broadcastState() {
   return live ? "live" : "connected"
 }
 
-async function handleEvents(req, res) {
+async function loadCatalog() {
   const now = Date.now()
-  if (cache.body && now - cache.at < 60000) return send(res, 200, cache.body)
+  if (cache.body && now - cache.at < 60000) return cache.body
   let events = []
   let recordings = []
   let broadcast = "off"
@@ -198,7 +198,11 @@ async function handleEvents(req, res) {
     cache.at = now
     cache.body = body
   }
-  return send(res, 200, body)
+  return body
 }
 
-module.exports = { handleEvents, resetEventsCache }
+async function handleEvents(req, res) {
+  return send(res, 200, await loadCatalog())
+}
+
+module.exports = { handleEvents, loadCatalog, resetEventsCache }

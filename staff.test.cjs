@@ -1,0 +1,134 @@
+const assert = require("node:assert/strict")
+const { Readable } = require("node:stream")
+
+delete process.env.SUPABASE_URL
+delete process.env.SUPABASE_ANON_KEY
+delete process.env.STRIPE_SECRET_KEY
+delete process.env.RESEND_API_KEY
+delete process.env.TICKETTAILOR_API_KEY
+delete process.env.STAFF_ACCESS
+
+const handler = require("./server.cjs")
+const events = require("./events.cjs")
+
+process.env.SUPABASE_URL = "https://abcdefghijklmnop.supabase.co"
+process.env.SUPABASE_ANON_KEY = "abcdefghijklmnopqrstuvwxyz012345"
+process.env.STAFF_ACCESS = "owner:owner@example.com,editor:editor@example.com,reviewer:reviewer@example.com"
+
+function call(raw) {
+  const req = Readable.from(raw.body ? [Buffer.from(raw.body)] : [])
+  req.method = raw.method || "POST"
+  req.url = raw.url || "/api/staff"
+  req.headers = raw.headers || {}
+  let body = ""
+  const res = {
+    statusCode: 0,
+    writableEnded: false,
+    setHeader() {},
+    end(chunk) {
+      body += chunk || ""
+      this.writableEnded = true
+    },
+  }
+  return new Promise((resolve, reject) => {
+    Promise.resolve(handler(req, res))
+      .then(() => resolve({ status: res.statusCode, body: body ? JSON.parse(body) : null }))
+      .catch(reject)
+  })
+}
+
+function cookie() {
+  const value = Buffer.from(JSON.stringify({ access: "live-access", refresh: "live-refresh" })).toString("base64url")
+  return `cpexa_auth=${value}`
+}
+
+function headers(email) {
+  return {
+    host: "127.0.0.1:3921",
+    origin: "http://127.0.0.1:3921",
+    "x-forwarded-proto": "http",
+    cookie: cookie(),
+    "x-user-email": email,
+  }
+}
+
+async function post(action, email, extra = {}) {
+  return call({
+    headers: headers(email),
+    body: JSON.stringify({ action, ...extra }),
+  })
+}
+
+async function main() {
+  const originalFetch = global.fetch
+  let email = "owner@example.com"
+  global.fetch = async (url) => {
+    const target = String(url)
+    if (target.includes("/auth/v1/user")) return { ok: true, status: 200, async json() { return { email } } }
+    if (target.includes("/v1/subscriptions")) {
+      return { ok: true, status: 200, async json() { return { data: [{ status: "active", customer: { id: "cus_secret", email: "member@example.com" } }] } } }
+    }
+    if (target.includes("/emails/4ef9a417-02e9-4d39-ad75-9611e0fcc33c")) {
+      return { ok: true, status: 200, async json() { return { subject: "CPEXA website: Membership", text: "Name: Member Example\nReply email: member@example.com\n\nHow do I join?\n", created_at: "2026-12-02T00:00:00.000Z" } } }
+    }
+    if (target.includes("api.resend.com/emails")) {
+      return { ok: true, status: 200, async json() { return { data: [
+        { id: "4ef9a417-02e9-4d39-ad75-9611e0fcc33c", subject: "CPEXA website: Membership", created_at: "2026-12-02T00:00:00.000Z", last_event: "delivered" },
+        { id: "11111111-1111-1111-1111-111111111111", subject: "Private mailbox note", created_at: "2026-12-02T00:00:00.000Z", last_event: "delivered" },
+      ] } } }
+    }
+    if (target.includes("api.tickettailor.com")) {
+      return { ok: true, status: 200, async json() { return { data: [{ id: "ev_9", status: "published", name: "Houston Workshop", start: { date: "2027-06-01" }, checkout_url: "https://www.tickettailor.com/checkout/secret" }] } } }
+    }
+    throw new Error(`unexpected ${target}`)
+  }
+
+  const signedOut = await call({
+    headers: { host: "127.0.0.1:3921", origin: "http://127.0.0.1:3921" },
+    body: JSON.stringify({ action: "overview" }),
+  })
+  assert.equal(signedOut.status, 401)
+
+  email = "member@example.com"
+  const stranger = await post("members", email)
+  assert.equal(stranger.status, 401)
+
+  email = "reviewer@example.com"
+  const blocked = await post("members", email)
+  assert.equal(blocked.status, 403)
+
+  process.env.STRIPE_SECRET_KEY = "sk_test_1234567890abcd"
+  process.env.RESEND_API_KEY = "re_testkeyvalue"
+  email = "owner@example.com"
+  const roster = await post("members", email)
+  assert.equal(roster.status, 200)
+  assert.equal(roster.body.rows[0].email, "member@example.com")
+  assert.equal(roster.body.rows[0].status, "active")
+  assert.equal(JSON.stringify(roster.body).includes("cus_secret"), false)
+
+  email = "reviewer@example.com"
+  const notes = await post("inquiries", email)
+  assert.equal(notes.body.rows.length, 1)
+  assert.equal(notes.body.rows[0].subject, "CPEXA website: Membership")
+  const one = await post("inquiries", email, { id: "4ef9a417-02e9-4d39-ad75-9611e0fcc33c" })
+  assert.match(one.body.message, /How do I join/)
+  const hidden = await post("inquiries", email, { id: "11111111-1111-1111-1111-111111111111" })
+  assert.equal(hidden.status, 404)
+
+  events.resetEventsCache()
+  process.env.TICKETTAILOR_API_KEY = "sk_testkey123"
+  email = "editor@example.com"
+  const listed = await post("events", email)
+  assert.equal(listed.body.rows[0].name, "Houston Workshop")
+  assert.equal(JSON.stringify(listed.body).includes("secret"), false)
+  const deniedEvents = await post("staff", email)
+  assert.equal(deniedEvents.status, 403)
+
+  global.fetch = originalFetch
+  console.log("staff tests passed")
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

@@ -289,6 +289,8 @@ async function handleAccount(req, res) {
 module.exports = {
   handleAccount,
   currentUser,
+  staffRole,
+  staffAssignments,
   resetAccountLimits,
   configured,
   SAVED,

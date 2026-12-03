@@ -111,6 +111,32 @@ module.exports = async (req, res) => {
     }
     return
   }
+  if (url.pathname === "/api/staff") {
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST")
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    try {
+      req.bodyText = await readBody(req, 4000)
+    } catch (error) {
+      res.statusCode = error.status || 400
+      res.setHeader("Content-Type", "application/json; charset=utf-8")
+      res.end(JSON.stringify({ message: "The staff workspace could not read that request." }))
+      return
+    }
+    try {
+      await require("./staff.cjs").handleStaff(req, res)
+    } catch {
+      if (!res.writableEnded) {
+        res.statusCode = 500
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.end(JSON.stringify({ message: "The staff workspace could not be reached." }))
+      }
+    }
+    return
+  }
   if (url.pathname === "/api/billing" || url.pathname === "/api/stripe-webhook") {
     if (req.method !== "POST") {
       res.setHeader("Allow", "POST")
