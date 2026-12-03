@@ -1,5 +1,12 @@
 import assert from "node:assert/strict"
+import fs from "node:fs"
 import { motionCss, mountInteractMotion } from "./interact-motion.mjs"
+
+const site = fs.readFileSync(new URL("./site.html", import.meta.url), "utf8")
+const arrival = site.slice(site.indexOf("@media(prefers-reduced-motion:no-preference)"), site.indexOf("@keyframes arrive"))
+assert.match(arrival, /#pageView>\*\{animation:arrive \.6s ease-out both\}/)
+const published = fs.readFileSync(new URL("./builder/src/styles.css", import.meta.url), "utf8")
+assert.match(published, /@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*\.mk-site main > \* \{ animation: mk-rise/)
 
 assert.match(motionCss, /prefers-reduced-motion: no-preference/)
 assert.match(motionCss, /#pageView\.is-arriving/)

@@ -84,6 +84,15 @@ button { cursor: pointer; }
 .mk-faq summary { cursor: pointer; font-weight: 700; }
 .mk-rise { animation: mk-rise 0.6s ease both; }
 @keyframes mk-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .mk-site main > * { animation: mk-rise 0.6s ease both; }
+  .mk-site main > *:nth-child(2) { animation-delay: 0.08s; }
+  .mk-site main > *:nth-child(3) { animation-delay: 0.16s; }
+  .mk-site main > *:nth-child(4) { animation-delay: 0.24s; }
+  .mk-button { transition: transform 0.18s ease; }
+  .mk-button:hover { transform: translateY(-1px); }
+  .mk-button:active { transform: translateY(0) scale(0.98); }
+}
 @media (prefers-reduced-motion: reduce) { .mk-rise { animation: none; } }
 @media (max-width: 760px) {
   .mk-hero, .mk-split, .mk-meta { grid-template-columns: 1fr; }
