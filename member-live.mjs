@@ -98,6 +98,17 @@ async function paintThreads() {
     })
     list.append(button)
   }
+  const remove = document.createElement("button")
+  remove.type = "button"
+  remove.className = "btn outline"
+  remove.textContent = "Delete saved conversations"
+  remove.addEventListener("click", async () => {
+    if (!window.confirm("Delete saved conversations on this account? A study copy is removed from the archive too.")) return
+    const result = await memberPost({ action: "delete" })
+    note(list, result.message || "Saved conversations could not be removed.")
+    if (result.ok) paintThreads()
+  })
+  list.append(remove)
 }
 
 async function paintWatch(eventId, slotId) {

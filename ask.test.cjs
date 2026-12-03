@@ -97,6 +97,15 @@ async function main() {
   assert.equal(unknown.body.answer, ask.handoffAnswer())
   assert.equal(unknown.body.sources.length, 0)
 
+  ask.resetAskLimits()
+  const privateDetail = await call({
+    headers: { host: "127.0.0.1:3921", origin: "http://127.0.0.1:3921", "x-real-ip": "203.0.113.30" },
+    body: JSON.stringify({ question: "My card is 4242 4242 4242 4242" }),
+  })
+  assert.equal(privateDetail.body.mode, "handoff")
+  assert.match(privateDetail.body.answer, /card numbers/)
+  assert.equal(privateDetail.body.needProof, undefined)
+
   process.env.CPEXA_PERSON_EMAIL = "person@cpexa.com"
   ask.resetAskLimits()
   const person = await askQuestion("What is the weather in Houston?", "203.0.113.22")

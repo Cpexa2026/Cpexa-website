@@ -72,6 +72,18 @@ function call(raw) {
   })
 }
 
+function removeRows(target, table) {
+  const address = new URL(target)
+  for (let index = table.length - 1; index >= 0; index -= 1) {
+    let match = true
+    for (const [key, value] of address.searchParams) {
+      if (!value.startsWith("eq.")) continue
+      if (String(table[index][key] ?? "") !== decodeURIComponent(value.slice(3))) match = false
+    }
+    if (match) table.splice(index, 1)
+  }
+}
+
 function rowsFor(target, table) {
   const address = new URL(target)
   return table.filter((row) => {
@@ -116,6 +128,13 @@ global.fetch = async (url, options = {}) => {
     assert.ok(body.exp > Math.floor(Date.now() / 1000))
     return { ok: true, status: 200, async json() { return { result: { token: "signed-view-token-ok-extra" } } } }
   }
+  if (target.includes("api.dropboxapi.com/2/files/delete_v2")) {
+    const body = JSON.parse(options.body || "{}")
+    const index = dropbox.findIndex((file) => file.path === body.path)
+    if (index < 0) return { ok: false, status: 409, async json() { return { error_summary: "not_found" } } }
+    dropbox.splice(index, 1)
+    return { ok: true, status: 200, async json() { return { metadata: { path_display: body.path } } } }
+  }
   if (target.includes("content.dropboxapi.com")) {
     const arg = JSON.parse(options.headers["Dropbox-API-Arg"])
     const contents = String(options.body)
@@ -139,6 +158,10 @@ global.fetch = async (url, options = {}) => {
   }
   if (target.includes("/rest/v1/member_threads")) {
     if (method === "GET") return { ok: true, status: 200, async json() { return rowsFor(target, threads) } }
+    if (method === "DELETE") {
+      removeRows(target, threads)
+      return { ok: true, status: 204, async json() { return [] } }
+    }
     const row = JSON.parse(options.body)
     if (!row.id) row.id = crypto.randomUUID()
     const index = threads.findIndex((item) => item.id === row.id || (item.email === row.email && item.title === row.title))
@@ -148,6 +171,10 @@ global.fetch = async (url, options = {}) => {
   }
   if (target.includes("/rest/v1/member_archives")) {
     if (method === "GET") return { ok: true, status: 200, async json() { return rowsFor(target, archives) } }
+    if (method === "DELETE") {
+      removeRows(target, archives)
+      return { ok: true, status: 204, async json() { return [] } }
+    }
     const row = JSON.parse(options.body)
     const index = archives.findIndex((item) => item.reference === row.reference || (row.thread_id && item.thread_id === row.thread_id))
     if (index >= 0) archives[index] = { ...archives[index], ...row }
@@ -278,6 +305,13 @@ async function main() {
   const cron = await call({ method: "GET", url: "/api/member-archive", headers: { host: "127.0.0.1:3955" } })
   assert.equal(cron.status, 200)
   assert.equal(cron.body.sent, 0)
+  threads.push({ id: crypto.randomUUID(), email: "other@example.com", title: "Other", messages: [], updated_at: new Date().toISOString() })
+  const deleted = await memberCall("delete")
+  assert.equal(deleted.body.ok, true)
+  assert.equal(threads.some((row) => row.email === "guest@example.com"), false)
+  assert.equal(threads.some((row) => row.email === "other@example.com"), true)
+  assert.equal(dropbox.length, 0)
+  assert.equal(archives.length, 0)
 
   const portal = await call({
     url: "/api/billing",

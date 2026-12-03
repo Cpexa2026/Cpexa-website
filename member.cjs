@@ -280,8 +280,46 @@ async function archiveThread(email, id) {
   return { ok: true, reference }
 }
 
+async function deleteDropbox(path) {
+  if (!dropboxToken()) return false
+  const response = await fetch("https://api.dropboxapi.com/2/files/delete_v2", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${dropboxToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+    signal: AbortSignal.timeout(12000),
+  })
+  return response.ok || response.status === 409
+}
+
+async function removeArchive(row) {
+  if (!row || !row.reference || !dropboxToken()) return false
+  try {
+    const text = await deleteDropbox(`/cpexa-study/${row.reference}.txt`)
+    const json = await deleteDropbox(`/cpexa-study/${row.reference}.json`)
+    if (!text || !json) return false
+  } catch {
+    return false
+  }
+  const removed = await db("DELETE", `member_archives?reference=eq.${encodeURIComponent(row.reference)}`)
+  return removed.ok
+}
+
+async function deleteHistory(email) {
+  const listed = await db("GET", `member_archives?email=eq.${encodeURIComponent(email)}&select=reference,thread_id&limit=40`)
+  const removed = await db("DELETE", `member_threads?email=eq.${encodeURIComponent(email)}`)
+  if (!removed.ok) return { ok: false, message: "Saved conversations could not be removed yet." }
+  let pending = false
+  for (const row of listed.ok ? listed.rows : []) {
+    if (await removeArchive(row)) continue
+    pending = true
+    if (row.reference) await recordArchive(row.reference, email, row.thread_id || null, "delete")
+  }
+  if (pending) return { ok: true, pending: true, message: "Saved conversations were removed from this account. The study copy will be removed on the next archive pass." }
+  return { ok: true, message: "Saved conversations were removed from this account and from the study archive." }
+}
+
 async function settleArchives() {
-  if (!ready()) return { sent: 0 }
+  if (!ready()) return { sent: 0, removed: 0 }
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
   const found = await db("GET", `member_threads?updated_at=lt.${encodeURIComponent(cutoff)}&select=id,email&order=updated_at.asc&limit=20`)
   const waiting = await db("GET", "member_archives?status=eq.waiting&select=thread_id,email&limit=20")
@@ -302,7 +340,18 @@ async function settleArchives() {
       /* The next daily pass retries. */
     }
   }
-  return { sent }
+  const deleting = await db("GET", "member_archives?status=eq.delete&select=reference,email,thread_id&limit=20")
+  let removed = 0
+  if (deleting.ok) {
+    for (const row of deleting.rows) {
+      try {
+        if (await removeArchive(row)) removed += 1
+      } catch {
+        /* The next daily pass retries. */
+      }
+    }
+  }
+  return { sent, removed }
 }
 
 async function countView(pathname) {
@@ -403,6 +452,7 @@ async function handleMember(req, res) {
     return send(res, 200, thread)
   }
   if (action === "archive") return send(res, 200, await archiveThread(user.email, body.id))
+  if (action === "delete") return send(res, 200, await deleteHistory(user.email))
   if (action === "watch") {
     const access = await memberOf(req, res)
     if (!access.member) return send(res, 403, { message: "An active membership opens event viewing. A ticket does not." })
@@ -432,5 +482,6 @@ module.exports = {
   stepValid,
   archiveThread,
   settleArchives,
+  deleteHistory,
   preferences,
 }

@@ -21,6 +21,12 @@ const challenges = new Map()
 const instance = { hour: 0, count: 0 }
 
 const HANDOFF = "That question is outside the published CPEXA answers."
+
+function holdsPrivateDetail(question) {
+  const digits = String(question || "").replace(/[\s-]/g, "")
+  if (/\d{13,19}/.test(digits)) return true
+  return /\b(password|passcode|social security|ssn)\b/i.test(question)
+}
 const PAUSE = "Ask CPEXA is pausing new questions so automated traffic cannot use up the answer allowance. Try again later, or use the contact page."
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
 
@@ -317,6 +323,13 @@ async function handleAsk(req, res) {
   if (body && (body.website || body.company)) return send(res, 200, { answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })
   const question = normalize(body && body.question)
   if (question.length < 2) return send(res, 400, { message: "Ask a short question in your own words." })
+  if (holdsPrivateDetail(question)) {
+    return send(res, 200, {
+      answer: "Leave out card numbers, passwords, and confidential employer information. Use the contact page to reach a person.",
+      sources: [],
+      mode: "handoff",
+    })
+  }
   const ip = clientIp(req)
   const hour = currentHour()
   if (!body.proof) {
