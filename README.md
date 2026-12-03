@@ -10,7 +10,7 @@ npm start
 
 Open http://127.0.0.1:3921/
 
-The hero canvas is the only looping motion. Opening any page, including a direct visit, plays the arrival once. Opening a dialog, changing an event list, and scrolling to a homepage section each play once. A link or button lifts and picks up the homepage card glow when the pointer is over it, including when the page scrolls under a still pointer. The gold border stays on the homepage cards. A published layout uses the same arrival, lift, and glow. A browser that asks for reduced motion keeps those still.
+The hero canvas is the only looping motion. Opening any page, including a direct visit, plays the arrival once. Opening a dialog, changing an event list, and scrolling to a homepage section each play once. A link or button lifts when the pointer is over it, including when the page scrolls under a still pointer. A published layout uses the same arrival and the same lift. A browser that asks for reduced motion keeps those still.
 
 Main pages:
 
