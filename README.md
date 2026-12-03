@@ -106,3 +106,13 @@ The custom screens were checked against the signed list: keyboard navigation, a 
 A “Skip to content” link is the first control. Keyboard focus shows an orange outline. The page title is focused after a route change so a screen reader announces it, and that heading is not a control. Form fields on the contact, membership, and question screens have visible labels, and required fields explain what is missing. The two logos are named by their home links. The resource photograph uses the resource title. Small labels that fell under the readable-contrast target were darkened. At a 200% page scale the contact form stays inside the page width.
 
 Stripe Checkout, Ticket Tailor, and the Cloudflare player are third-party screens. Captions and transcripts are supplied by CPEXA.
+
+## Backup restore
+
+`node backup-restore.test.cjs` demonstrates the included restore on an empty local database. It applies `supabase/staff.sql`, `supabase/marketing-pages.sql`, and `supabase/member-scope.sql`, writes one sample workspace row and one sample page count, exports those custom tables, drops the database, applies the same SQL again, and restores the export. The sample row, the page count, and the `site-media` bucket come back. The export contains no email address. The database is removed at the end. This check does not connect to the live Supabase project.
+
+The website source is the GitHub history of `Cpexa2026/Cpexa-website`. A source restore checks out a commit and deploys that commit. The custom-table export covers `staff_workspace`, `marketing_pages`, `member_preferences`, `member_threads`, `member_archives`, and `page_views`. Stripe customers, Ticket Tailor events, Cloudflare recordings, Dropbox study files, and the Vercel environment values stay in those accounts. The Dropbox study folder is not a backup of the website.
+
+Ongoing copies need a person CPEXA names and a place CPEXA keeps the export. The optional separate backup service is not part of this demonstration. Supabase keeps the recovery copies included in the plan CPEXA chose, and that plan sets the provider limit. The demonstration checks the documented steps. It does not promise that every past change can be recovered.
+
+Backup operator and frequency: CPEXA names the operator. Until then, Studio Thirty can repeat this demonstration. The website source is copied on every push to GitHub.
