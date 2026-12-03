@@ -1,10 +1,23 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { Puck } from "@puckeditor/core"
 import "@puckeditor/core/puck.css"
 import { pagePost, type PageDraft, type PageRow } from "./api"
 import { config, emptyContent, type PageContent } from "./config"
+import examplePage from "../example-page.json"
 import "./styles.css"
+
+const starter: PageDraft = {
+  id: "",
+  revision: 0,
+  title: "A workshop for the work ahead",
+  slug: "workshop-ahead",
+  seoTitle: "A workshop for the work ahead",
+  seoDescription: "A landing page for program leaders.",
+  content: examplePage,
+  published: false,
+  liveSlug: "",
+}
 
 type Notice = { tone: "ok" | "warn" | "bad"; text: string }
 
@@ -42,7 +55,7 @@ function PageList() {
       <header>
         <p className="mk-eyebrow">Marketing pages</p>
         <h1>Pages</h1>
-        <a className="mk-button" href="/admin/pages/new">New page</a>
+        <a className="mk-button" href="/admin/pages">Open the editor</a>
       </header>
       <NoticeBanner notice={notice} />
       {rows === null ? <p>Loading pages…</p> : null}
@@ -62,57 +75,19 @@ function PageList() {
   )
 }
 
-function NewPage() {
-  const [title, setTitle] = useState("A workshop for the work ahead")
-  const [slug, setSlug] = useState("workshop-ahead")
-  const [seoTitle, setSeoTitle] = useState("A workshop for the work ahead")
-  const [seoDescription, setSeoDescription] = useState("A landing page for program leaders.")
-  const [example, setExample] = useState(true)
-  const [notice, setNotice] = useState<Notice | null>(null)
-  const [pending, setPending] = useState(false)
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setPending(true)
-    const result = await pagePost({ action: "create", title, slug, seoTitle, seoDescription, example })
-    setPending(false)
-    if (!result.ok || !result.payload.saved) {
-      setNotice({ tone: "bad", text: String(result.payload.message || "That page could not be created.") })
-      return
-    }
-    location.assign(`/admin/pages/${result.payload.id}`)
-  }
-  return (
-    <div className="mk-desk">
-      <header>
-        <p className="mk-eyebrow">Marketing pages</p>
-        <h1>New page</h1>
-        <a href="/admin/pages">Back to pages</a>
-      </header>
-      <NoticeBanner notice={notice} />
-      <form className="mk-form" onSubmit={submit}>
-        <label>Page title<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
-        <label>URL slug<input value={slug} onChange={(event) => setSlug(event.target.value)} required /></label>
-        <label>SEO title<input value={seoTitle} onChange={(event) => setSeoTitle(event.target.value)} /></label>
-        <label>SEO description<textarea value={seoDescription} onChange={(event) => setSeoDescription(event.target.value)} /></label>
-        <label className="mk-check"><input type="checkbox" checked={example} onChange={(event) => setExample(event.target.checked)} /> Start from the example landing page</label>
-        <button className="mk-button" type="submit" disabled={pending}>Create draft</button>
-      </form>
-    </div>
-  )
-}
-
-function Editor({ id }: { id: string }) {
-  const [draft, setDraft] = useState<PageDraft | null>(null)
-  const [data, setData] = useState<PageContent>(emptyContent)
-  const [title, setTitle] = useState("")
-  const [slug, setSlug] = useState("")
-  const [seoTitle, setSeoTitle] = useState("")
-  const [seoDescription, setSeoDescription] = useState("")
+function Editor({ id }: { id?: string }) {
+  const [draft, setDraft] = useState<PageDraft | null>(id ? null : starter)
+  const [data, setData] = useState<PageContent>(id ? emptyContent : examplePage as PageContent)
+  const [title, setTitle] = useState(id ? "" : starter.title)
+  const [slug, setSlug] = useState(id ? "" : starter.slug)
+  const [seoTitle, setSeoTitle] = useState(id ? "" : starter.seoTitle)
+  const [seoDescription, setSeoDescription] = useState(id ? "" : starter.seoDescription)
   const [saved, setSaved] = useState("")
   const [notice, setNotice] = useState<Notice | null>(null)
   const [pending, setPending] = useState(false)
 
   useEffect(() => {
+    if (!id) return
     pagePost({ action: "read", id }).then((result) => {
       if (!result.ok) {
         setNotice({ tone: "bad", text: String(result.payload.message || "That page could not be opened.") })
@@ -144,10 +119,20 @@ function Editor({ id }: { id: string }) {
   async function save(action: "save" | "publish") {
     if (!draft) return
     setPending(true)
+    let current = draft
+    if (!current.id) {
+      const created = await pagePost({ action: "create", title, slug, seoTitle, seoDescription })
+      if (!created.ok || !created.payload.saved) {
+        setPending(false)
+        setNotice({ tone: "bad", text: String(created.payload.message || "That page could not be created.") })
+        return
+      }
+      current = { ...current, id: String(created.payload.id), revision: Number(created.payload.revision) || 1 }
+    }
     const result = await pagePost({
       action,
-      id: draft.id,
-      revision: draft.revision,
+      id: current.id,
+      revision: current.revision,
       title,
       slug,
       seoTitle,
@@ -164,8 +149,9 @@ function Editor({ id }: { id: string }) {
       return
     }
     const revision = Number(result.payload.revision)
-    const next = { ...draft, revision, published: action === "publish" ? true : draft.published, liveSlug: action === "publish" ? slug : draft.liveSlug }
+    const next = { ...current, revision, published: action === "publish" ? true : current.published, liveSlug: action === "publish" ? slug : current.liveSlug }
     setDraft(next)
+    history.replaceState(null, "", `/admin/pages/${current.id}`)
     setSaved(JSON.stringify({ title, slug, seoTitle, seoDescription, content: data }))
     setNotice({
       tone: "ok",
@@ -185,12 +171,12 @@ function Editor({ id }: { id: string }) {
   return (
     <div className="mk-editor">
       <div className="mk-meta">
-        <a href="/admin/pages">Pages</a>
+        <a href="/admin/pages/list">Pages</a>
         <label>Page title<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <label>URL slug<input value={slug} onChange={(event) => setSlug(event.target.value)} /></label>
         <label>SEO title<input value={seoTitle} onChange={(event) => setSeoTitle(event.target.value)} /></label>
         <label>SEO description<input value={seoDescription} onChange={(event) => setSeoDescription(event.target.value)} /></label>
-        <a href={`/admin/pages/${draft.id}/preview`}>Preview saved draft</a>
+        {draft.id ? <a href={`/admin/pages/${draft.id}/preview`}>Preview saved draft</a> : <span>Not saved yet</span>}
         {draft.published ? <a href={`/${draft.liveSlug}`}>Open live page</a> : <span>Not published</span>}
         <NoticeBanner notice={notice} />
         {dirty ? <p className="mk-notice mk-warn" role="status">Unsaved edits</p> : null}
@@ -222,10 +208,10 @@ function Editor({ id }: { id: string }) {
 
 function App() {
   const path = usePath().replace(/\/$/, "")
-  if (path === "/admin/pages/new") return <NewPage />
+  if (path === "/admin/pages/list") return <PageList />
   const edit = path.match(/^\/admin\/pages\/([0-9a-f-]{36})$/i)
   if (edit) return <Editor id={edit[1]} />
-  return <PageList />
+  return <Editor />
 }
 
 const root = document.getElementById("admin")

@@ -279,7 +279,7 @@ module.exports = async (req, res) => {
     res.setHeader("Cache-Control", "no-store")
     if (!user) {
       res.statusCode = 401
-      res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Pages | CPEXA</title><p>${pages.SIGN_IN}</p><p><a href="/sign-in">Sign in</a></p>`)
+      res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Pages | CPEXA</title><p>${pages.SIGN_IN}</p><p><a href="/sign-in?next=/admin/pages">Sign in</a></p>`)
       return
     }
     if (role !== "owner" && role !== "editor") {
