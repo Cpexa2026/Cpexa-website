@@ -81,6 +81,8 @@ In the Vercel project owned by webdev@cpexa.com, set `OPENAI_API_KEY`. The serve
 
 Questions from another site are refused. Each browser gets 8 questions an hour and 20 a day, with a few seconds between them. An instance stops calling OpenAI after 40 model replies in an hour and serves the FAQ text instead. Set a monthly budget on the OpenAI account as well. That budget is the hard stop if a bot farm gets past the site limits.
 
+`node launch-questions.test.cjs` asks the first 30 approved questions in `faqs.json`. Each one must come back with that published answer and its source. A question outside those answers is handed off and is not sent to the model.
+
 ## Member viewing, conversations, and staff checks
 
 Run `supabase/member-scope.sql` in the Supabase SQL editor before profile choices, saved conversations, the study archive, or page counts can be stored. The service role is the only writer. Anonymous and signed-in clients have no grants on those tables.
