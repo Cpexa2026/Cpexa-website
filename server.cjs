@@ -126,6 +126,7 @@ module.exports = async (req, res) => {
         pages: published.pages,
         resources: published.resources,
         gallery: published.gallery,
+        events: published.events || [],
       })
       res.statusCode = 200
       res.setHeader("Content-Type", "application/json; charset=utf-8")
@@ -136,7 +137,7 @@ module.exports = async (req, res) => {
       if (!res.writableEnded) {
         res.statusCode = 200
         res.setHeader("Content-Type", "application/json; charset=utf-8")
-        res.end(JSON.stringify({ storage: "unavailable", pages: {}, resources: [], gallery: [] }))
+        res.end(JSON.stringify({ storage: "unavailable", pages: {}, resources: [], gallery: [], events: [] }))
       }
     }
     return
@@ -149,7 +150,7 @@ module.exports = async (req, res) => {
       return
     }
     try {
-      req.bodyText = await readBody(req, 8000)
+      req.bodyText = await readBody(req, 2200000)
     } catch (error) {
       res.statusCode = error.status || 400
       res.setHeader("Content-Type", "application/json; charset=utf-8")

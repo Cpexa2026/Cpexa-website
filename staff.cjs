@@ -140,6 +140,7 @@ async function catalogSection() {
 
 const WRITE = {
   page: ["owner", "editor"],
+  event: ["owner", "editor"],
   resource: ["owner", "editor"],
   gallery: ["owner", "editor"],
   answer: ["owner"],
@@ -151,8 +152,8 @@ const STORAGE = "Workspace storage is not connected yet. Saving stays off until 
 
 function overview(role) {
   const copy = {
-    owner: "You can publish page text, resources, recording notes, and approved answers. You can also review memberships, website inquiries, and staff assignments.",
-    editor: "You can publish page text, resources, and recording notes. Approved answers, memberships, inquiries, and staff assignments stay with the owner.",
+    owner: "You can change page text and photos, publish events and resources, and review memberships, inquiries, and staff assignments.",
+    editor: "You can change page text and photos, and publish events and resources. Inquiries and staff assignments stay with the owner.",
     reviewer: "You can review the inquiries sent from the website and set a follow-up status. Content, events, and memberships stay with the owner and editor.",
   }
   return { role, sections: SECTIONS[role], summary: copy[role] }
@@ -170,7 +171,8 @@ async function sectionFor(role, section, id) {
     const answersSaved = role === "owner" ? await workspace.list("answer") : { connected: saved.connected, rows: [] }
     const pages = workspace.PAGE_KEYS.map((key) => {
       const row = (saved.rows || []).find((item) => item.id === key)
-      return { id: key, label: PAGES[workspace.PAGE_KEYS.indexOf(key)], title: row ? row.title : "", deck: row ? row.body : "", status: row ? row.status : "" }
+      const shown = row ? workspace.present(row) : null
+      return { id: key, label: PAGES[workspace.PAGE_KEYS.indexOf(key)], title: shown ? shown.title : "", deck: shown ? shown.deck : "", image: shown ? shown.image : "", status: shown ? shown.status : "" }
     })
     return {
       connected: saved.connected,
@@ -178,7 +180,7 @@ async function sectionFor(role, section, id) {
       answers: answers(),
       savedAnswers: answersSaved.rows || [],
       canEditAnswers: role === "owner",
-      note: saved.connected ? "A published headline and deck replace the text on that page. A published answer is added to what Ask CPEXA can use." : STORAGE,
+      note: saved.connected ? "The preview matches the page. Publish replaces the live headline, text, and photo." : STORAGE,
     }
   }
   if (section === "resources") {
@@ -186,17 +188,26 @@ async function sectionFor(role, section, id) {
     return {
       connected: saved.connected,
       rows: answers(),
-      saved: saved.rows || [],
-      note: saved.connected ? "A published resource is added to the library." : STORAGE,
+      saved: (saved.rows || []).map((row) => {
+        const shown = workspace.present(row)
+        return { id: shown.id, title: shown.title, body: shown.text, image: shown.image, extra: shown.extra, status: shown.status }
+      }),
+      note: saved.connected ? "A published resource, including its photo, is added to the library." : STORAGE,
     }
   }
   if (section === "events" || section === "gallery") {
     const catalog = await catalogSection()
     if (section === "events") {
+      const saved = await workspace.list("event")
       return {
+        connected: saved.connected,
         boxOffice: catalog.boxOffice,
         rows: catalog.events,
-        note: "Create and edit events in Ticket Tailor. A published event appears here and on the public events page.",
+        saved: (saved.rows || []).map((row) => {
+          const shown = workspace.present(row)
+          return { id: shown.id, title: shown.title, summary: shown.summary, date: shown.date, image: shown.image, checkout: shown.checkout, format: shown.extra, status: shown.status }
+        }),
+        note: saved.connected ? "Build an event here. It appears on the events page with the Ticket Tailor list. Registration still uses a Ticket Tailor link." : STORAGE,
       }
     }
     const saved = await workspace.list("gallery")
@@ -262,7 +273,7 @@ async function handleStaff(req, res) {
     return send(res, 400, { message: "The staff workspace could not read that request." })
   }
   const section = body && body.action
-  if (section !== "save" && section !== "remove" && !SECTIONS.owner.includes(section)) return send(res, 400, { message: "The staff workspace could not read that request." })
+  if (section !== "save" && section !== "remove" && section !== "image" && !SECTIONS.owner.includes(section)) return send(res, 400, { message: "The staff workspace could not read that request." })
   let user
   try {
     user = await require("./account.cjs").currentUser(req, res)
@@ -271,6 +282,16 @@ async function handleStaff(req, res) {
   }
   const role = user && await require("./account.cjs").assignedRole(user.email)
   if (!user || !role) return send(res, 401, { message: SIGN_IN })
+  if (section === "image") {
+    if (role !== "owner" && role !== "editor") return send(res, 403, { message: DENIED })
+    try {
+      const uploaded = await require("./workspace.cjs").storeImage(body.data, body.folder)
+      if (!uploaded.ok) return send(res, 200, { message: uploaded.message })
+      return send(res, 200, { url: uploaded.url })
+    } catch {
+      return send(res, 200, { message: "That photo could not be saved." })
+    }
+  }
   if (section === "save" || section === "remove") {
     try {
       return await changeRecord(res, role, user.email, section, body)

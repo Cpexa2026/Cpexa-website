@@ -11,3 +11,7 @@ create table if not exists public.staff_workspace (
 );
 
 alter table public.staff_workspace enable row level security;
+
+insert into storage.buckets (id, name, public)
+values ('site-media', 'site-media', true)
+on conflict (id) do nothing;

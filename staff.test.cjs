@@ -136,6 +136,7 @@ async function main() {
   global.fetch = async (url, options = {}) => {
     const target = String(url)
     if (target.includes("/auth/v1/user")) return { ok: true, status: 200, async json() { return { email } } }
+    if (target.includes("/storage/v1/")) return { ok: true, status: 200, async json() { return {} } }
     if (!target.includes("/rest/v1/staff_workspace")) throw new Error(target)
     const method = options.method || "GET"
     if (method === "POST") {
@@ -194,6 +195,24 @@ async function main() {
   assert.equal(JSON.stringify(content.body).includes("written policy"), false)
   const published = await require("./workspace.cjs").published()
   assert.equal(published.answers[0].answer.includes("written policy"), true)
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00]).toString("base64")
+  email = "reviewer@example.com"
+  assert.equal((await post("image", email, { folder: "pages", data: jpeg })).status, 403)
+  email = "editor@example.com"
+  assert.match((await post("image", email, { folder: "pages", data: Buffer.from("not-a-photo").toString("base64") })).body.message, /JPEG/)
+  const photo = await post("image", email, { folder: "pages", data: jpeg })
+  assert.match(photo.body.url, /\/site-media\/pages\//)
+  assert.equal((await post("save", email, { kind: "page", id: "about", title: "About the work", body: "A new about paragraph.", image: photo.body.url, status: "published" })).body.saved, true)
+  assert.equal((await post("save", email, { kind: "page", id: "about", title: "About the work", body: "A new about paragraph.", image: "https://evil.example/a.jpg", status: "published" })).status, 400)
+  assert.equal((await post("save", email, { kind: "event", title: "Spring forum", body: "A conversation for program leaders.", checkout: "https://evil.example/tickets", status: "published" })).status, 400)
+  assert.equal((await post("save", email, { kind: "event", title: "Spring forum", body: "A conversation for program leaders.", date: "2027-04-12", image: photo.body.url, checkout: "https://www.tickettailor.com/checkout/view-event/1", status: "published" })).body.saved, true)
+  require("./workspace.cjs").resetWorkspaceCache()
+  const built = await call({ method: "GET", url: "/api/content", headers: { host: "127.0.0.1:3921" } })
+  assert.equal(built.body.pages.about.deck, "A new about paragraph.")
+  assert.match(built.body.pages.about.image, /site-media/)
+  assert.equal(built.body.events[0].name, "Spring forum")
+  assert.equal(built.body.events[0].summary, "A conversation for program leaders.")
+  assert.match(built.body.events[0].checkout, /tickettailor\.com/)
 
   global.fetch = originalFetch
   console.log("staff tests passed")
