@@ -188,6 +188,7 @@ async function main() {
   const role = await require("./account.cjs").assignedRole("extra@example.com")
   assert.equal(role, "editor")
   const content = await call({ method: "GET", url: "/api/content", headers: { host: "127.0.0.1:3921" } })
+  assert.equal(content.body.storage, "ready")
   assert.equal(content.body.pages.home.title, "Expertise that moves")
   assert.equal(JSON.stringify(content.body).includes("extra@example.com"), false)
   assert.equal(JSON.stringify(content.body).includes("written policy"), false)

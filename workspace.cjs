@@ -145,9 +145,10 @@ function publishedCatalog(rows) {
 }
 
 async function published() {
+  if (!ready()) return { connected: false, storage: "missing", pages: {}, answers: [], resources: [], gallery: [] }
   const result = await publishedRows()
-  if (!result.connected) return { connected: false, pages: {}, answers: [], resources: [], gallery: [] }
-  return { connected: true, ...publishedCatalog(result.rows) }
+  if (!result.connected) return { connected: false, storage: "unavailable", pages: {}, answers: [], resources: [], gallery: [] }
+  return { connected: true, storage: "ready", ...publishedCatalog(result.rows) }
 }
 
 async function roleFor(email) {

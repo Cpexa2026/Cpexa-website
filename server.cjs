@@ -122,6 +122,7 @@ module.exports = async (req, res) => {
       const workspace = require("./workspace.cjs")
       const published = await workspace.published()
       const body = JSON.stringify({
+        storage: published.storage || "unavailable",
         pages: published.pages,
         resources: published.resources,
         gallery: published.gallery,
@@ -135,7 +136,7 @@ module.exports = async (req, res) => {
       if (!res.writableEnded) {
         res.statusCode = 200
         res.setHeader("Content-Type", "application/json; charset=utf-8")
-        res.end(JSON.stringify({ pages: {}, resources: [], gallery: [] }))
+        res.end(JSON.stringify({ storage: "unavailable", pages: {}, resources: [], gallery: [] }))
       }
     }
     return
