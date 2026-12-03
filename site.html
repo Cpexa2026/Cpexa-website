@@ -962,6 +962,7 @@ const id=actions[a.dataset.action]||anchors[a.getAttribute('href')];if(id){a.hre
 const servicesLink=document.querySelector('#nav a[href="#services"]');servicesLink.href='/consulting';servicesLink.textContent='Consulting';
 window.addEventListener('click',e=>{
 const r=e.target.closest('[data-resource]'),a=e.target.closest('[data-action]'),anchor=e.target.closest('a[href]');
+const sitePaths=new Set(['/','/about','/membership','/consulting','/training','/events','/resources','/ask','/contact','/privacy','/terms']);if(anchor&&anchor.origin===location.origin&&sitePaths.has(anchor.pathname))return;
 let id=r?'resource/'+r.dataset.resource:actions[a?.dataset.action]||anchors[anchor?.getAttribute('href')];
 if(a?.dataset.action==='event'&&a.closest('.event-row'))id='event/'+([...document.querySelectorAll('.event-row')].indexOf(a)+1);
 if(a?.dataset.action==='replay'&&a.closest('#eventContent'))id='gallery';

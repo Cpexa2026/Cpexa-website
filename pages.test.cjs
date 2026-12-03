@@ -123,7 +123,10 @@ async function main() {
   email = "editor@example.com"
   const reserved = await post("create", email, { title: "Events", slug: "events", example: true })
   assert.equal(reserved.status, 400)
-  assert.match(reserved.body.message, /used by the site/)
+  assert.match(reserved.body.message, /current page/)
+  const blocked = await post("create", email, { title: "Staff", slug: "staff" })
+  assert.equal(blocked.status, 400)
+  assert.match(blocked.body.message, /used by the site/)
   const messy = await post("create", email, { title: "Hello", slug: "Hello World" })
   assert.equal(messy.status, 400)
   assert.match(messy.body.message, /lowercase/)
@@ -225,6 +228,55 @@ async function main() {
   })
   assert.equal(rejected.status, 400)
   assert.match(rejected.body.message, /https link/)
+
+  const listed = await post("list", email)
+  assert.equal(listed.body.site.some((page) => page.slug === "about" && page.path === "/about"), true)
+  const opened = await post("site", email, { slug: "about" })
+  assert.equal(opened.body.slug, "about")
+  assert.equal(opened.body.path, "/about")
+  assert.match(opened.body.content.content[0].props.heading, /better programs/)
+  const current = await call({ method: "GET", url: "/about", headers: { host: "127.0.0.1:3921" } })
+  assert.match(current.text, /ed-story/)
+
+  const made = await post("create", email, { site: true, title: "About CPEXA", slug: "about", seoTitle: "About CPEXA", seoDescription: "The people behind better programs." })
+  assert.equal(made.body.saved, true)
+  const aboutContent = structuredClone(opened.body.content)
+  aboutContent.content[0].props.heading = "Published about heading"
+  const aboutLive = await post("publish", email, {
+    id: made.body.id,
+    revision: 1,
+    title: "About CPEXA",
+    slug: "about",
+    seoTitle: "About CPEXA",
+    seoDescription: "The people behind better programs.",
+    content: aboutContent,
+  })
+  assert.equal(aboutLive.body.saved, true)
+  const replaced = await call({ method: "GET", url: "/about", headers: { host: "127.0.0.1:3921" } })
+  assert.equal(replaced.status, 200)
+  assert.match(replaced.text, /Published about heading/)
+  assert.equal(replaced.text.includes("ed-story"), false)
+  aboutContent.content[0].props.heading = "A private about draft"
+  const aboutDraft = await post("save", email, {
+    id: made.body.id,
+    revision: aboutLive.body.revision,
+    title: "About CPEXA",
+    slug: "about",
+    seoTitle: "About CPEXA",
+    seoDescription: "The people behind better programs.",
+    content: aboutContent,
+  })
+  assert.equal(aboutDraft.body.saved, true)
+  const aboutStill = await call({ method: "GET", url: "/about", headers: { host: "127.0.0.1:3921" } })
+  assert.match(aboutStill.text, /Published about heading/)
+  assert.equal(aboutStill.text.includes("A private about draft"), false)
+  const restored = await post("unpublish", email, { id: made.body.id, revision: aboutDraft.body.revision })
+  assert.equal(restored.body.saved, true)
+  const original = await call({ method: "GET", url: "/about", headers: { host: "127.0.0.1:3921" } })
+  assert.match(original.text, /ed-story/)
+  assert.equal(original.text.includes("Published about heading"), false)
+  const home = await call({ method: "GET", url: "/", headers: { host: "127.0.0.1:3921" } })
+  assert.match(home.text, /Expertise/)
 
   global.fetch = originalFetch
   console.log("pages tests passed")

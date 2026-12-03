@@ -1,0 +1,398 @@
+[
+  {
+    "slug": "home",
+    "path": "/",
+    "title": "Home",
+    "seoTitle": "CPEXA",
+    "seoDescription": "Knowledge, guidance, and connections for commercial card leaders.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-home",
+            "eyebrow": "CPEXA",
+            "heading": "Expertise in Motion.",
+            "text": "You manage more than a card program. You move people, decisions and organizations forward. Find the knowledge, guidance and connections to lead what comes next.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Explore membership",
+            "buttonLink": "/membership",
+            "tone": "navy",
+            "motion": "rise"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-home",
+            "heading": "Purchasing cards, travel cards, ePayables, and virtual payments",
+            "text": "CPEXA is the place for the people who keep commercial card and payment programs moving.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "about",
+    "path": "/about",
+    "title": "About CPEXA",
+    "seoTitle": "About CPEXA",
+    "seoDescription": "The people behind better commercial card programs.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-about",
+            "eyebrow": "About",
+            "heading": "The people behind better programs.",
+            "text": "CPEXA is built for the professionals who keep commercial card and payment programs moving.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Connect with CPEXA",
+            "buttonLink": "/contact",
+            "tone": "navy",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-about",
+            "heading": "Why CPEXA exists",
+            "text": "Running a card program means balancing controls, adoption and the needs of the people using it. CPEXA brings together practical guidance, training and professional development for those doing that work.\n\nLed by Managing Director Ronda Davis Johnson. CPEXA is the registered assumed business name of Davis Johnson Synergy Group, LLC.\n\nMission: To strengthen purchasing and commercial card programs and advance the professionals who lead them through education, practical resources, and community engagement.\n\nVision: To shape the future of purchasing card excellence by empowering professionals, advancing innovation, and building a connected community where knowledge and expertise drive lasting impact.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "membership",
+    "path": "/membership",
+    "title": "Membership",
+    "seoTitle": "CPEXA membership",
+    "seoDescription": "A place to grow in the commercial card profession.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-membership",
+            "eyebrow": "Membership",
+            "heading": "A place to grow in your profession.",
+            "text": "Build your card program knowledge, stay current and get help with the questions your work brings.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Create an account",
+            "buttonLink": "/join",
+            "tone": "navy",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-membership",
+            "heading": "Your member access",
+            "text": "Charter Membership is $240 for the first year, then $399 a year. Stripe shows the amount before you pay.\n\nWork with practical resources. Make time for learning. Get a second perspective from approved member sources.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "consulting",
+    "path": "/consulting",
+    "title": "Consulting",
+    "seoTitle": "CPEXA consulting",
+    "seoDescription": "A conversation about what your card program needs next.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-consulting",
+            "eyebrow": "Consulting",
+            "heading": "What does your card program need next?",
+            "text": "Start with a conversation about how your program works today and where you want it to improve.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Discuss your program",
+            "buttonLink": "/contact",
+            "tone": "navy",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-consulting",
+            "heading": "Areas of focus",
+            "text": "Oversight: clarify ownership, policy and controls. Adoption: understand where participation or usage gets stuck. Direction: identify the decisions and tradeoffs ahead.\n\nPurchasing cards, travel cards, ePayables, and virtual payments.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "training",
+    "path": "/training",
+    "title": "Corporate Training",
+    "seoTitle": "CPEXA corporate training",
+    "seoDescription": "Corporate training and workshops for card program teams.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-training",
+            "eyebrow": "Corporate training",
+            "heading": "Give your team a shared playbook.",
+            "text": "Corporate training and workshops for the people who manage, support and lead card programs.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Request team training",
+            "buttonLink": "/contact",
+            "tone": "navy",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-training",
+            "heading": "Team training brief",
+            "text": "Who is in the room: card administrators, program managers, finance and procurement teams. What should they leave able to do: tell us the work they need to handle with more confidence. How should we deliver it: discuss timing, group size, and virtual or in-person preference.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "events",
+    "path": "/events",
+    "title": "Events",
+    "seoTitle": "CPEXA events",
+    "seoDescription": "Conversations and workshops for commercial card programs.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-events",
+            "eyebrow": "Events",
+            "heading": "The learning agenda.",
+            "text": "Conversations and workshops for the people shaping commercial card programs.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Contact CPEXA",
+            "buttonLink": "/contact",
+            "tone": "navy",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-events",
+            "heading": "Workshops and conversations",
+            "text": "The events list on the current page shows published workshops and registration links. Publishing this editor version replaces that list with the sections you build here.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "resources",
+    "path": "/resources",
+    "title": "Resources",
+    "seoTitle": "CPEXA resources",
+    "seoDescription": "Guides, articles, and tools for running a better program.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-resources",
+            "eyebrow": "Resources",
+            "heading": "Find what you can use.",
+            "text": "Guides, articles and tools for the work of running a better program.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Contact CPEXA",
+            "buttonLink": "/contact",
+            "tone": "paper",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-resources",
+            "heading": "The library",
+            "text": "Browse practical guides, articles, and tools for commercial card and payment programs.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "ask",
+    "path": "/ask",
+    "title": "Ask the Expert",
+    "seoTitle": "Ask CPEXA",
+    "seoDescription": "Explore approved CPEXA material or request help from a person.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-ask",
+            "eyebrow": "Ask the Expert",
+            "heading": "Bring a question.",
+            "text": "Explore approved CPEXA material, keep track of a line of inquiry or request help from a person.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Contact CPEXA",
+            "buttonLink": "/contact",
+            "tone": "navy",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-ask",
+            "heading": "How a question is handled",
+            "text": "The current page includes Ask CPEXA. Publishing this editor version replaces that tool with the sections you build here.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "contact",
+    "path": "/contact",
+    "title": "Contact",
+    "seoTitle": "Contact CPEXA",
+    "seoDescription": "Start a conversation with CPEXA.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-contact",
+            "eyebrow": "Contact",
+            "heading": "Start a conversation.",
+            "text": "Tell us what you are working on. Your note goes to rondadj@cpexa.com.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Email CPEXA",
+            "buttonLink": "mailto:rondadj@cpexa.com",
+            "tone": "navy",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-contact",
+            "heading": "What to send",
+            "text": "For your organization: consulting, corporate training, and workshops. For you: membership, events, and general inquiries.\n\nThe current page includes the contact form. Publishing this editor version replaces that form with the sections you build here.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "privacy",
+    "path": "/privacy",
+    "title": "Privacy Policy",
+    "seoTitle": "CPEXA privacy policy",
+    "seoDescription": "How this site handles the information it collects.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-privacy",
+            "eyebrow": "Privacy",
+            "heading": "Privacy Policy",
+            "text": "How this site handles the information it collects.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "",
+            "buttonLink": "",
+            "tone": "paper",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-privacy",
+            "heading": "Account information",
+            "text": "Creating an account stores a name and email. The password is handled by the account service. The session stays in an httpOnly cookie and is not placed in the page.\n\nAsk CPEXA: a question that matches a published answer may be sent to the model. A question that does not match is not sent. The site does not save a per-member conversation history.\n\nThe contact form is addressed to rondadj@cpexa.com. When mail delivery is connected, the site emails the message there and does not keep a copy.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "slug": "terms",
+    "path": "/terms",
+    "title": "Terms of Use",
+    "seoTitle": "CPEXA terms of use",
+    "seoDescription": "The membership, site, and event terms published here.",
+    "content": {
+      "root": { "props": {} },
+      "content": [
+        {
+          "type": "Hero",
+          "props": {
+            "id": "Hero-terms",
+            "eyebrow": "Terms",
+            "heading": "Terms of Use",
+            "text": "The membership, site, and event terms published here.",
+            "image": "",
+            "alt": "",
+            "buttonLabel": "Read the Privacy Policy",
+            "buttonLink": "/privacy",
+            "tone": "paper",
+            "motion": "still"
+          }
+        },
+        {
+          "type": "RichText",
+          "props": {
+            "id": "RichText-terms",
+            "heading": "Membership and the site",
+            "text": "Charter Membership is $240 for the first year, then $399 a year. Memberships are billed annually and paid in full. Fees are nonrefundable unless a later written term says otherwise. Memberships are individual and nontransferable.\n\nPublic pages, published answers, and the public articles are open. The events page lists a published workshop and its registration link. The page does not take payment or reserve a seat.",
+            "width": "wide"
+          }
+        }
+      ]
+    }
+  }
+]

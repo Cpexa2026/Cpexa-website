@@ -2,9 +2,11 @@ export type PageRow = {
   id: string
   title: string
   slug: string
+  path?: string
   liveSlug: string
   published: boolean
   updatedAt: string
+  site?: boolean
 }
 
 export type PageDraft = {
@@ -17,6 +19,8 @@ export type PageDraft = {
   content: unknown
   published: boolean
   liveSlug: string
+  site?: boolean
+  path?: string
 }
 
 export async function pagePost(body: Record<string, unknown>) {

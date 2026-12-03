@@ -3,6 +3,7 @@ const path = require("node:path")
 const crypto = require("node:crypto")
 
 const examplePage = require("./builder/example-page.json")
+const sitePages = require("./builder/site-pages.json")
 
 const SIGN_IN = "Sign in with an assigned staff account."
 const DENIED = "This staff role cannot edit marketing pages."
@@ -103,11 +104,25 @@ function choice(value, allowed, message) {
   return allowed.includes(value) ? { ok: true, value } : { ok: false, message }
 }
 
-function slugOf(value) {
+function siteBySlug(slug) {
+  return sitePages.find((page) => page.slug === slug) || null
+}
+
+function siteByPath(pathname) {
+  const value = pathname && pathname !== "" ? pathname : "/"
+  return sitePages.find((page) => page.path === value) || null
+}
+
+function slugOf(value, options = {}) {
   const slug = String(value || "").trim().toLowerCase()
   if (!slug) return { ok: false, message: "Add a page address." }
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 2 || slug.length > 48) {
     return { ok: false, message: "Use lowercase letters, numbers, and hyphens, such as spring-workshop." }
+  }
+  if (siteBySlug(slug)) {
+    return options.site
+      ? { ok: true, value: slug }
+      : { ok: false, message: "That address is a current page. Open it from the page list." }
   }
   if (RESERVED.has(slug)) return { ok: false, message: "That address is used by the site. Choose another." }
   return { ok: true, value: slug }
@@ -213,9 +228,9 @@ function validateContent(input) {
   return { ok: true, value: { root: { props: {} }, content } }
 }
 
-function metadataOf(body) {
+function metadataOf(body, options = {}) {
   const title = plain(body && body.title, 120)
-  const slug = slugOf(body && body.slug)
+  const slug = slugOf(body && body.slug, options)
   const seoTitle = plain(body && body.seoTitle, 70)
   const seoDescription = plain(body && body.seoDescription, 160)
   for (const item of [title, slug, seoTitle, seoDescription]) if (!item.ok) return item
@@ -250,6 +265,7 @@ async function slugTaken(slug, id) {
 }
 
 function draftView(row) {
+  const site = siteBySlug(row.draft_slug)
   return {
     id: row.id,
     revision: row.draft_revision,
@@ -260,6 +276,24 @@ function draftView(row) {
     content: row.draft_content,
     published: Boolean(row.published_slug),
     liveSlug: row.published_slug || "",
+    site: Boolean(site),
+    path: site ? site.path : `/${row.draft_slug}`,
+  }
+}
+
+function siteStarter(site) {
+  return {
+    id: "",
+    revision: 0,
+    title: site.title,
+    slug: site.slug,
+    seoTitle: site.seoTitle,
+    seoDescription: site.seoDescription,
+    content: site.content,
+    published: false,
+    liveSlug: "",
+    site: true,
+    path: site.path,
   }
 }
 
@@ -285,29 +319,52 @@ async function handlePages(req, res) {
   const action = body && body.action
   try {
     if (action === "list") return await listPages(res)
+    if (action === "site") return await openSite(res, body.slug)
     if (action === "read") return await readPage(res, body.id)
     if (action === "create") return await createPage(res, user.email, body)
     if (action === "save" || action === "publish") return await writePage(res, user.email, action, body)
+    if (action === "unpublish") return await unpublishPage(res, user.email, body)
   } catch {
     return send(res, 200, { saved: false, message: "That page could not be saved." })
   }
   return send(res, 400, { message: "The page editor could not read that request." })
 }
 
+function rowSummary(row) {
+  const site = siteBySlug(row.draft_slug)
+  return {
+    id: row.id,
+    title: row.draft_title,
+    slug: row.draft_slug,
+    path: site ? site.path : `/${row.draft_slug}`,
+    liveSlug: row.published_slug || "",
+    published: Boolean(row.published_slug),
+    updatedAt: row.updated_at || "",
+    site: Boolean(site),
+  }
+}
+
 async function listPages(res) {
   const listed = await request("GET", "marketing_pages?select=id,draft_title,draft_slug,published_slug,published_at,updated_at&order=updated_at.desc&limit=50")
-  if (!listed.ok) return send(res, 200, { connected: false, rows: [], message: STORAGE })
+  const rows = listed.ok ? listed.rows : []
   return send(res, 200, {
-    connected: true,
-    rows: listed.rows.map((row) => ({
-      id: row.id,
-      title: row.draft_title,
-      slug: row.draft_slug,
-      liveSlug: row.published_slug || "",
-      published: Boolean(row.published_slug),
-      updatedAt: row.updated_at || "",
-    })),
+    connected: listed.ok,
+    message: listed.ok ? "" : STORAGE,
+    site: sitePages.map((page) => {
+      const row = rows.find((item) => item.draft_slug === page.slug)
+      return row ? rowSummary(row) : { id: "", title: page.title, slug: page.slug, path: page.path, liveSlug: "", published: false, updatedAt: "", site: true }
+    }),
+    rows: rows.filter((row) => !siteBySlug(row.draft_slug)).map(rowSummary),
   })
+}
+
+async function openSite(res, slug) {
+  const site = siteBySlug(String(slug || "").trim().toLowerCase())
+  if (!site) return send(res, 404, { message: "That page is not on the list." })
+  const found = await request("GET", `marketing_pages?draft_slug=eq.${encodeURIComponent(site.slug)}&select=id,draft_title,draft_slug,draft_seo_title,draft_seo_description,draft_content,draft_revision,published_slug&limit=1`)
+  if (!found.ok) return send(res, 200, { ...siteStarter(site), message: STORAGE })
+  if (!found.rows[0]) return send(res, 200, siteStarter(site))
+  return send(res, 200, draftView(found.rows[0]))
 }
 
 async function readDraft(id) {
@@ -326,9 +383,10 @@ async function readPage(res, id) {
 }
 
 async function createPage(res, email, body) {
-  const meta = metadataOf(body)
+  const site = body && body.site ? siteBySlug(String(body.slug || "").trim().toLowerCase()) : null
+  const meta = metadataOf(body, { site: Boolean(site) })
   if (!meta.ok) return send(res, 400, { saved: false, message: meta.message })
-  const content = validateContent(body.example ? examplePage : { root: { props: {} }, content: [] })
+  const content = validateContent(body.example && !site ? examplePage : { root: { props: {} }, content: [] })
   if (!content.ok) return send(res, 400, { saved: false, message: content.message })
   const taken = await slugTaken(meta.value.slug, "")
   if (!taken.ok) return send(res, 200, { saved: false, message: taken.message })
@@ -358,7 +416,14 @@ async function writePage(res, email, action, body) {
   if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isInteger(revision) || revision < 1) {
     return send(res, 400, { saved: false, message: "That page is not on the list." })
   }
-  const meta = metadataOf(body)
+  const existing = await request("GET", `marketing_pages?id=eq.${id}&select=draft_slug&limit=1`)
+  if (!existing.ok) return send(res, 200, { saved: false, message: STORAGE })
+  if (!existing.rows[0]) return send(res, 404, { saved: false, message: "That page is not on the list." })
+  const site = siteBySlug(existing.rows[0].draft_slug)
+  if (site && String(body.slug || "").trim().toLowerCase() !== site.slug) {
+    return send(res, 400, { saved: false, message: "This page keeps its address." })
+  }
+  const meta = metadataOf(body, { site: Boolean(site) })
   if (!meta.ok) return send(res, 400, { saved: false, message: meta.message })
   const content = validateContent(body.content)
   if (!content.ok) return send(res, 400, { saved: false, message: content.message })
@@ -398,6 +463,35 @@ async function writePage(res, email, action, body) {
     })
   }
   return send(res, 200, { saved: true, revision: next, published: action === "publish", slug: meta.value.slug })
+}
+
+async function unpublishPage(res, email, body) {
+  const id = String(body.id || "")
+  const revision = Number(body.revision)
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !Number.isInteger(revision) || revision < 1) {
+    return send(res, 400, { saved: false, message: "That page is not on the list." })
+  }
+  const next = revision + 1
+  const saved = await request("PATCH", `marketing_pages?id=eq.${id}&draft_revision=eq.${revision}`, {
+    published_title: null,
+    published_slug: null,
+    published_seo_title: null,
+    published_seo_description: null,
+    published_content: null,
+    published_at: null,
+    draft_revision: next,
+    updated_by: email,
+    updated_at: new Date().toISOString(),
+  })
+  if (!saved.ok) return send(res, 200, { saved: false, message: STORAGE })
+  if (!saved.rows[0]) {
+    return send(res, 409, {
+      saved: false,
+      conflict: true,
+      message: "A newer draft was saved in another session. Your unsaved edits are still in this editor.",
+    })
+  }
+  return send(res, 200, { saved: true, revision: next, published: false })
 }
 
 async function publishedPage(slug) {
@@ -463,6 +557,8 @@ function assetFile(pathname) {
 
 module.exports = {
   RESERVED,
+  siteByPath,
+  siteBySlug,
   SIGN_IN,
   DENIED,
   STORAGE,

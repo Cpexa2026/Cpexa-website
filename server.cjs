@@ -309,6 +309,22 @@ module.exports = async (req, res) => {
     }
     return
   }
+  if ((req.method === "GET" || req.method === "HEAD") && require("./pages.cjs").siteByPath(url.pathname)) {
+    const pages = require("./pages.cjs")
+    const site = pages.siteByPath(url.pathname)
+    try {
+      const live = await pages.publishedPage(site.slug)
+      if (live.page) {
+        res.setHeader("Cache-Control", "no-store")
+        res.statusCode = 200
+        if (req.method === "HEAD") res.end()
+        else res.end(pages.fillDocument(live.page))
+        return
+      }
+    } catch {
+      // The current page stays available when page storage cannot be read.
+    }
+  }
   const marketingSlug = url.pathname.slice(1)
   if (req.method === "GET" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(marketingSlug) && !require("./pages.cjs").RESERVED.has(marketingSlug)) {
     const pages = require("./pages.cjs")
