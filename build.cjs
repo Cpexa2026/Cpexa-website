@@ -1,4 +1,7 @@
 const fs = require("node:fs")
+const { execSync } = require("node:child_process")
+
+execSync("npx vite build --config builder/vite.config.ts", { stdio: "inherit" })
 
 const output = ".vercel/output"
 const fn = output + "/functions/site.func"
@@ -12,6 +15,9 @@ fs.copyFileSync("contact.cjs", fn + "/contact.cjs")
 fs.copyFileSync("events.cjs", fn + "/events.cjs")
 fs.copyFileSync("staff.cjs", fn + "/staff.cjs")
 fs.copyFileSync("workspace.cjs", fn + "/workspace.cjs")
+fs.copyFileSync("pages.cjs", fn + "/pages.cjs")
+fs.cpSync("builder/dist", fn + "/builder/dist", { recursive: true })
+fs.cpSync("builder/example-page.json", fn + "/builder/example-page.json")
 fs.copyFileSync("faqs.json", fn + "/faqs.json")
 fs.copyFileSync("site.html", fn + "/site.html")
 fs.copyFileSync("hero-motion.mjs", fn + "/hero-motion.mjs")

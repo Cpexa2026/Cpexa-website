@@ -168,6 +168,32 @@ module.exports = async (req, res) => {
     }
     return
   }
+  if (url.pathname === "/api/pages") {
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST")
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    try {
+      req.bodyText = await readBody(req, 200000)
+    } catch (error) {
+      res.statusCode = error.status || 400
+      res.setHeader("Content-Type", "application/json; charset=utf-8")
+      res.end(JSON.stringify({ message: "The page editor could not read that request." }))
+      return
+    }
+    try {
+      await require("./pages.cjs").handlePages(req, res)
+    } catch {
+      if (!res.writableEnded) {
+        res.statusCode = 500
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.end(JSON.stringify({ message: "The page editor could not be reached." }))
+      }
+    }
+    return
+  }
   if (url.pathname === "/api/billing" || url.pathname === "/api/stripe-webhook") {
     if (req.method !== "POST") {
       res.setHeader("Allow", "POST")
@@ -224,6 +250,89 @@ module.exports = async (req, res) => {
     res.statusCode = 405
     res.end()
     return
+  }
+  if (url.pathname.startsWith("/admin/assets/")) {
+    const pages = require("./pages.cjs")
+    const file = pages.assetFile(url.pathname)
+    if (!file) {
+      res.statusCode = 404
+      res.end()
+      return
+    }
+    const type = file.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8"
+    res.setHeader("Content-Type", type)
+    res.setHeader("Cache-Control", "public, max-age=3600")
+    res.statusCode = 200
+    if (req.method === "HEAD") res.end()
+    else res.end(fs.readFileSync(file))
+    return
+  }
+  if (url.pathname === "/admin" || url.pathname.startsWith("/admin/pages")) {
+    const pages = require("./pages.cjs")
+    let user = null
+    try {
+      user = await require("./account.cjs").currentUser(req, res)
+    } catch {
+      user = null
+    }
+    const role = user && await require("./account.cjs").assignedRole(user.email)
+    res.setHeader("Cache-Control", "no-store")
+    if (!user) {
+      res.statusCode = 401
+      res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Pages | CPEXA</title><p>${pages.SIGN_IN}</p><p><a href="/sign-in">Sign in</a></p>`)
+      return
+    }
+    if (role !== "owner" && role !== "editor") {
+      res.statusCode = 403
+      res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Pages | CPEXA</title><p>${pages.DENIED}</p>`)
+      return
+    }
+    const preview = url.pathname.match(/^\/admin\/pages\/([0-9a-f-]{36})\/preview$/i)
+    if (preview) {
+      const payload = await pages.readDraft(preview[1])
+      if (!payload) {
+        res.statusCode = 404
+        res.end("<!doctype html><html lang=\"en\"><title>Page not found | CPEXA</title><p>That page is not on the list.</p>")
+        return
+      }
+      res.statusCode = 200
+      res.end(pages.fillDocument({ ...payload, preview: true }))
+      return
+    }
+    try {
+      res.statusCode = 200
+      if (req.method === "HEAD") res.end()
+      else res.end(pages.editorDocument())
+    } catch {
+      res.statusCode = 503
+      res.end("<!doctype html><html lang=\"en\"><title>Pages | CPEXA</title><p>The page editor has not been built.</p>")
+    }
+    return
+  }
+  const marketingSlug = url.pathname.slice(1)
+  if (req.method === "GET" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(marketingSlug) && !require("./pages.cjs").RESERVED.has(marketingSlug)) {
+    const pages = require("./pages.cjs")
+    try {
+      const live = await pages.publishedPage(marketingSlug)
+      if (live.page) {
+        res.setHeader("Cache-Control", "no-store")
+        res.statusCode = 200
+        if (req.method === "HEAD") res.end()
+        else res.end(pages.fillDocument(live.page))
+        return
+      }
+      const waiting = live.connected ? await pages.draftWaiting(marketingSlug) : { waiting: false }
+      if (waiting.waiting) {
+        res.setHeader("Cache-Control", "no-store")
+        res.statusCode = 404
+        res.end("<!doctype html><html lang=\"en\"><title>Page not found | CPEXA</title><p>This page is not published.</p>")
+        return
+      }
+    } catch {
+      res.statusCode = 503
+      res.end("<!doctype html><html lang=\"en\"><title>Page unavailable | CPEXA</title><p>That page could not be loaded.</p>")
+      return
+    }
   }
   if (url.pathname === "/hero-motion.mjs" || url.pathname === "/interact-motion.mjs") {
     res.setHeader("Content-Type", "text/javascript; charset=utf-8")

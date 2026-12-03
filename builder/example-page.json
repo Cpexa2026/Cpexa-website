@@ -1,0 +1,61 @@
+{
+  "root": { "props": {} },
+  "content": [
+    {
+      "type": "Hero",
+      "props": {
+        "id": "Hero-example",
+        "eyebrow": "For program leaders",
+        "heading": "A workshop for the work ahead",
+        "text": "Bring the purchasing card questions your team is asking. Leave with a clearer program.",
+        "image": "",
+        "alt": "",
+        "buttonLabel": "Talk with CPEXA",
+        "buttonLink": "/contact",
+        "tone": "navy",
+        "motion": "rise"
+      }
+    },
+    {
+      "type": "ImageText",
+      "props": {
+        "id": "ImageText-example",
+        "heading": "What the day covers",
+        "text": "Policy, controls, and the conversations managers have with cardholders.",
+        "image": "",
+        "alt": "",
+        "buttonLabel": "See resources",
+        "buttonLink": "/resources",
+        "imageSide": "right"
+      }
+    },
+    {
+      "type": "FAQ",
+      "props": {
+        "id": "FAQ-example",
+        "heading": "Questions before you arrive",
+        "items": [
+          {
+            "question": "Who is this for?",
+            "answer": "Leaders who own a purchasing card program."
+          },
+          {
+            "question": "Do I need a membership?",
+            "answer": "No. This page is open. Membership stays on the membership page."
+          }
+        ]
+      }
+    },
+    {
+      "type": "CTA",
+      "props": {
+        "id": "CTA-example",
+        "heading": "Start the conversation",
+        "text": "Tell us what you are working on. CPEXA replies by email.",
+        "buttonLabel": "Contact CPEXA",
+        "buttonLink": "/contact",
+        "tone": "gold"
+      }
+    }
+  ]
+}
