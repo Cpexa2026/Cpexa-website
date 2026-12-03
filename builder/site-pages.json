@@ -208,7 +208,7 @@
           "props": {
             "id": "RichText-events",
             "heading": "Workshops and conversations",
-            "text": "The events list on the current page shows published workshops and registration links. Publishing this editor version replaces that list with the sections you build here.",
+            "text": "The events list stays on the live page. The headline, text, and photo are edited in the staff screen.",
             "width": "wide"
           }
         }
@@ -280,7 +280,7 @@
           "props": {
             "id": "RichText-ask",
             "heading": "How a question is handled",
-            "text": "The current page includes Ask CPEXA. Publishing this editor version replaces that tool with the sections you build here.",
+            "text": "Ask CPEXA stays on the live page. The headline, text, and photo are edited in the staff screen.",
             "width": "wide"
           }
         }
@@ -316,7 +316,7 @@
           "props": {
             "id": "RichText-contact",
             "heading": "What to send",
-            "text": "For your organization: consulting, corporate training, and workshops. For you: membership, events, and general inquiries.\n\nThe current page includes the contact form. Publishing this editor version replaces that form with the sections you build here.",
+            "text": "For your organization: consulting, corporate training, and workshops. For you: membership, events, and general inquiries.\n\nThe contact form stays on the live page. The headline, text, and photo are edited in the staff screen.",
             "width": "wide"
           }
         }

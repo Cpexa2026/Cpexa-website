@@ -21,10 +21,13 @@ function call(raw) {
   req.url = raw.url || "/api/staff"
   req.headers = raw.headers || {}
   let body = ""
+  const sent = {}
   const res = {
     statusCode: 0,
     writableEnded: false,
-    setHeader() {},
+    setHeader(name, value) {
+      sent[String(name).toLowerCase()] = value
+    },
     end(chunk) {
       body += chunk || ""
       this.writableEnded = true
@@ -32,7 +35,12 @@ function call(raw) {
   }
   return new Promise((resolve, reject) => {
     Promise.resolve(handler(req, res))
-      .then(() => resolve({ status: res.statusCode, body: body ? JSON.parse(body) : null }))
+      .then(() => resolve({
+        status: res.statusCode,
+        text: body,
+        headers: sent,
+        body: body.startsWith("{") || body.startsWith("[") ? JSON.parse(body) : null,
+      }))
       .catch(reject)
   })
 }
@@ -220,7 +228,13 @@ async function main() {
   assert.match((await post("image", email, { folder: "pages", data: Buffer.from("not-a-photo").toString("base64") })).body.message, /JPEG/)
   const photo = await post("image", email, { folder: "pages", data: jpeg })
   assert.match(photo.body.url, /\/site-media\/pages\//)
+  const owned = await post("content", email)
+  assert.deepEqual(owned.body.pages.map((page) => page.id), ["events", "expert", "contact"])
+  assert.match(owned.body.note, /Contact, Events, and Ask/)
   assert.equal((await post("save", email, { kind: "page", id: "about", title: "About the work", body: "A new about paragraph.", image: photo.body.url, status: "published" })).body.saved, true)
+  assert.equal((await post("save", email, { kind: "page", id: "contact", title: "Staff contact headline", body: "Staff contact text.", image: photo.body.url, status: "published" })).body.saved, true)
+  assert.equal((await post("save", email, { kind: "page", id: "events", title: "Staff events headline", body: "Staff events text.", status: "published" })).body.saved, true)
+  assert.equal((await post("save", email, { kind: "page", id: "expert", title: "Staff ask headline", body: "Staff ask text.", status: "published" })).body.saved, true)
   assert.equal((await post("save", email, { kind: "page", id: "about", title: "About the work", body: "A new about paragraph.", image: "https://evil.example/a.jpg", status: "published" })).status, 400)
   assert.equal((await post("save", email, { kind: "event", title: "Spring forum", body: "A conversation for program leaders.", checkout: "https://evil.example/tickets", status: "published" })).status, 400)
   assert.equal((await post("save", email, { kind: "event", title: "Spring forum", body: "A conversation for program leaders.", date: "2027-04-12", image: photo.body.url, checkout: "https://www.tickettailor.com/checkout/view-event/1", status: "published" })).body.saved, true)
@@ -228,7 +242,22 @@ async function main() {
   const built = await call({ method: "GET", url: "/api/content", headers: { host: "127.0.0.1:3921" } })
   assert.equal(built.body.pages.about.deck, "A new about paragraph.")
   assert.match(built.body.pages.about.image, /site-media/)
+  assert.equal(built.body.pages.contact.title, "Staff contact headline")
+  assert.equal(built.body.pages.contact.deck, "Staff contact text.")
+  assert.match(built.body.pages.contact.image, /site-media/)
+  assert.equal(built.body.pages.events.title, "Staff events headline")
+  assert.equal(built.body.pages.events.deck, "Staff events text.")
+  assert.equal(built.body.pages.expert.title, "Staff ask headline")
+  assert.equal(built.body.pages.expert.deck, "Staff ask text.")
   assert.equal(built.body.events[0].name, "Spring forum")
+  const contactPage = await call({ method: "GET", url: "/contact", headers: { host: "127.0.0.1:3921" } })
+  assert.match(contactPage.text, /inquiryForm/)
+  assert.match(contactPage.text, /Design pages such as Home, About, and Membership/)
+  assert.equal(contactPage.headers["cache-control"], "no-store")
+  const eventsPage = await call({ method: "GET", url: "/events", headers: { host: "127.0.0.1:3921" } })
+  assert.match(eventsPage.text, /event-stack/)
+  const askPage = await call({ method: "GET", url: "/ask", headers: { host: "127.0.0.1:3921" } })
+  assert.match(askPage.text, /workspaceSlot/)
   assert.equal(built.body.events[0].summary, "A conversation for program leaders.")
   assert.match(built.body.events[0].checkout, /tickettailor\.com/)
 

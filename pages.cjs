@@ -4,6 +4,7 @@ const crypto = require("node:crypto")
 
 const examplePage = require("./builder/example-page.json")
 const sitePages = require("./builder/site-pages.json")
+const protectedRoutes = require("./builder/src/protected-routes.json")
 
 const SIGN_IN = "Sign in with an assigned staff account."
 const DENIED = "This staff role cannot edit marketing pages."
@@ -111,6 +112,31 @@ function siteBySlug(slug) {
 function siteByPath(pathname) {
   const value = pathname && pathname !== "" ? pathname : "/"
   return sitePages.find((page) => page.path === value) || null
+}
+
+function protectedSlug(slug) {
+  const value = String(slug || "").trim().toLowerCase()
+  return protectedRoutes.routes.some((route) => route.slug === value)
+}
+
+function protectedPath(pathname) {
+  const site = siteByPath(pathname)
+  return Boolean(site && protectedSlug(site.slug))
+}
+
+function protectedRoute(slug) {
+  const value = String(slug || "").trim().toLowerCase()
+  if (protectedSlug(value)) return true
+  const site = siteBySlug(value)
+  return Boolean(site && protectedPath(site.path))
+}
+
+function protectedStaffIds() {
+  return protectedRoutes.routes.map((route) => route.staff)
+}
+
+function protectedMessage() {
+  return protectedRoutes.publishMessage
 }
 
 function slugOf(value, options = {}) {
@@ -278,6 +304,7 @@ function draftView(row) {
     liveSlug: row.published_slug || "",
     site: Boolean(site),
     path: site ? site.path : `/${row.draft_slug}`,
+    locked: protectedSlug(row.draft_slug),
   }
 }
 
@@ -294,6 +321,7 @@ function siteStarter(site) {
     liveSlug: "",
     site: true,
     path: site.path,
+    locked: protectedSlug(site.slug),
   }
 }
 
@@ -347,13 +375,15 @@ function rowSummary(row) {
 async function listPages(res) {
   const listed = await request("GET", "marketing_pages?select=id,draft_title,draft_slug,published_slug,published_at,updated_at&order=updated_at.desc&limit=50")
   const rows = listed.ok ? listed.rows : []
+  const summaries = sitePages.map((page) => {
+    const row = rows.find((item) => item.draft_slug === page.slug)
+    return row ? rowSummary(row) : { id: "", title: page.title, slug: page.slug, path: page.path, liveSlug: "", published: false, updatedAt: "", site: true }
+  })
   return send(res, 200, {
     connected: listed.ok,
     message: listed.ok ? "" : STORAGE,
-    site: sitePages.map((page) => {
-      const row = rows.find((item) => item.draft_slug === page.slug)
-      return row ? rowSummary(row) : { id: "", title: page.title, slug: page.slug, path: page.path, liveSlug: "", published: false, updatedAt: "", site: true }
-    }),
+    site: summaries.filter((page) => !protectedSlug(page.slug)),
+    restore: summaries.filter((page) => protectedSlug(page.slug) && page.published),
     rows: rows.filter((row) => !siteBySlug(row.draft_slug)).map(rowSummary),
   })
 }
@@ -425,6 +455,9 @@ async function writePage(res, email, action, body) {
   }
   const meta = metadataOf(body, { site: Boolean(site) })
   if (!meta.ok) return send(res, 400, { saved: false, message: meta.message })
+  if (action === "publish" && (protectedRoute(existing.rows[0].draft_slug) || protectedRoute(meta.value.slug))) {
+    return send(res, 400, { saved: false, message: protectedMessage() })
+  }
   const content = validateContent(body.content)
   if (!content.ok) return send(res, 400, { saved: false, message: content.message })
   if (action === "publish" && !content.value.content.length) return send(res, 400, { saved: false, message: "Add a section before publishing." })
@@ -559,6 +592,11 @@ module.exports = {
   RESERVED,
   siteByPath,
   siteBySlug,
+  protectedSlug,
+  protectedPath,
+  protectedRoute,
+  protectedStaffIds,
+  protectedMessage,
   SIGN_IN,
   DENIED,
   STORAGE,

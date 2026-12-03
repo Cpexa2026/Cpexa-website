@@ -6,7 +6,15 @@ import { pagePost, type PageDraft, type PageRow } from "./api"
 import { config, emptyContent, type PageContent } from "./config"
 import examplePage from "../example-page.json"
 import sitePages from "../site-pages.json"
+import protectedRoutes from "./protected-routes.json"
 import "./styles.css"
+
+const protectedSlugs = new Set(protectedRoutes.routes.map((route) => route.slug))
+const protectedMessage = protectedRoutes.publishMessage
+
+function routeLocked(page: { slug?: string; locked?: boolean }) {
+  return Boolean(page.locked) || protectedSlugs.has(page.slug || "")
+}
 
 type SiteCatalog = {
   slug: string
@@ -50,7 +58,7 @@ function NoticeBanner({ notice }: { notice: Notice | null }) {
 
 function PageList() {
   const [rows, setRows] = useState<PageRow[] | null>(null)
-  const [site, setSite] = useState<PageRow[]>(catalog.map((page) => ({
+  const [site, setSite] = useState<PageRow[]>(catalog.filter((page) => !protectedSlugs.has(page.slug)).map((page) => ({
     id: "",
     title: page.title,
     slug: page.slug,
@@ -60,6 +68,7 @@ function PageList() {
     updatedAt: "",
     site: true,
   })))
+  const [restore, setRestore] = useState<PageRow[]>([])
   const [notice, setNotice] = useState<Notice | null>(null)
   useEffect(() => {
     pagePost({ action: "list" }).then((result) => {
@@ -69,7 +78,8 @@ function PageList() {
         return
       }
       if (result.payload.connected === false) setNotice({ tone: "warn", text: String(result.payload.message || "Page storage is not connected yet.") })
-      if (Array.isArray(result.payload.site)) setSite(result.payload.site as PageRow[])
+      if (Array.isArray(result.payload.site)) setSite((result.payload.site as PageRow[]).filter((page) => !protectedSlugs.has(page.slug)))
+      if (Array.isArray(result.payload.restore)) setRestore((result.payload.restore as PageRow[]).filter((page) => protectedSlugs.has(page.slug) && page.published))
       setRows((result.payload.rows as PageRow[]) || [])
     }).catch(() => setNotice({ tone: "bad", text: "The page list could not be opened." }))
   }, [])
@@ -93,6 +103,23 @@ function PageList() {
           </li>
         ))}
       </ul>
+      {restore.length ? (
+        <>
+          <h2>Restore a tool page</h2>
+          <p className="mk-note">Contact, Events, and Ask are edited in the staff screen. Restore clears a designer layout that was published earlier. The staff headline, text, and photo stay in place.</p>
+          <ul className="mk-list">
+            {restore.map((row) => (
+              <li key={row.slug}>
+                <div>
+                  <strong>{row.title}</strong>
+                  <span>Published layout at {row.path}</span>
+                </div>
+                <a href={`/admin/pages/site/${row.slug}`}>Restore</a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <h2>Added pages</h2>
       {rows === null ? <p>Loading pages…</p> : null}
       {rows && !rows.length ? <p>No added pages yet.</p> : null}
@@ -181,6 +208,10 @@ function Editor({ id, site }: { id?: string; site?: string }) {
 
   async function save(action: "save" | "publish") {
     if (!draft) return
+    if (action === "publish" && routeLocked({ slug, locked: draft.locked })) {
+      setNotice({ tone: "bad", text: protectedMessage })
+      return
+    }
     setPending(true)
     let current = draft
     if (!current.id) {
@@ -255,7 +286,7 @@ function Editor({ id, site }: { id?: string; site?: string }) {
         {draft.id ? <a href={`/admin/pages/${draft.id}/preview`}>Preview saved draft</a> : <span>Not saved yet</span>}
         {draft.published ? <a href={draft.site ? draft.path || "/" : `/${draft.liveSlug}`}>Open live page</a> : <span>{draft.site ? "Original page is live" : "Not published"}</span>}
         {draft.site && draft.published ? <button type="button" disabled={pending} onClick={restore}>Restore the original page</button> : null}
-        {draft.site ? <p className="mk-note">Publishing replaces this page with the sections below. The original stays live until you publish.</p> : null}
+        {routeLocked(draft) ? <p className="mk-note">This page is edited in the staff screen. The live page keeps its form, event list, or question box. Restore clears a designer layout and leaves the staff headline, text, and photo in place.</p> : draft.site ? <p className="mk-note">Publishing replaces this page with the sections below. The original stays live until you publish.</p> : null}
         <NoticeBanner notice={notice} />
         {dirty ? <p className="mk-notice mk-warn" role="status">Unsaved edits</p> : null}
       </div>
@@ -275,7 +306,7 @@ function Editor({ id, site }: { id?: string; site?: string }) {
           headerActions: () => (
             <div className="mk-actions">
               <button type="button" disabled={pending} onClick={() => save("save")}>Save draft</button>
-              <button type="button" disabled={pending} onClick={() => save("publish")}>Publish</button>
+              {routeLocked(draft) ? null : <button type="button" disabled={pending} onClick={() => save("publish")}>Publish</button>}
             </div>
           ),
         }}

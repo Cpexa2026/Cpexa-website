@@ -21,6 +21,7 @@ export type PageDraft = {
   liveSlug: string
   site?: boolean
   path?: string
+  locked?: boolean
 }
 
 export async function pagePost(body: Record<string, unknown>) {

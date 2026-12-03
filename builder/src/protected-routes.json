@@ -1,0 +1,8 @@
+{
+  "routes": [
+    { "slug": "ask", "staff": "expert" },
+    { "slug": "contact", "staff": "contact" },
+    { "slug": "events", "staff": "events" }
+  ],
+  "publishMessage": "Contact, Events, and Ask stay with the staff screen. Publishing here cannot replace the form, the event list, or the question box."
+}

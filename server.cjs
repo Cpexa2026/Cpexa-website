@@ -1,7 +1,10 @@
 const fs = require("node:fs")
 const path = require("node:path")
 
-const html = fs.readFileSync(path.join(__dirname, "site.html"))
+const siteHtml = fs.readFileSync(path.join(__dirname, "site.html"), "utf8").replace(
+  'data-protected-staff=""',
+  `data-protected-staff="${encodeURIComponent(JSON.stringify(require("./pages.cjs").protectedStaffIds()))}"`,
+)
 const motion = fs.readFileSync(path.join(__dirname, "hero-motion.mjs"))
 const interact = fs.readFileSync(path.join(__dirname, "interact-motion.mjs"))
 
@@ -363,9 +366,9 @@ module.exports = async (req, res) => {
     }
     return
   }
-  if ((req.method === "GET" || req.method === "HEAD") && require("./pages.cjs").siteByPath(url.pathname)) {
-    const pages = require("./pages.cjs")
-    const site = pages.siteByPath(url.pathname)
+  const pages = require("./pages.cjs")
+  const site = pages.siteByPath(url.pathname)
+  if ((req.method === "GET" || req.method === "HEAD") && site && !pages.protectedPath(url.pathname)) {
     try {
       const live = await pages.publishedPage(site.slug)
       if (live.page) {
@@ -380,8 +383,7 @@ module.exports = async (req, res) => {
     }
   }
   const marketingSlug = url.pathname.slice(1)
-  if (req.method === "GET" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(marketingSlug) && !require("./pages.cjs").RESERVED.has(marketingSlug)) {
-    const pages = require("./pages.cjs")
+  if (req.method === "GET" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(marketingSlug) && !pages.RESERVED.has(marketingSlug)) {
     try {
       const live = await pages.publishedPage(marketingSlug)
       if (live.page) {
@@ -422,9 +424,10 @@ module.exports = async (req, res) => {
   if (req.method === "GET") {
     require("./member.cjs").countView(url.pathname).catch(() => {})
   }
+  if (pages.protectedPath(url.pathname)) res.setHeader("Cache-Control", "no-store")
   if (req.method === "HEAD") {
     res.end()
     return
   }
-  res.end(html)
+  res.end(siteHtml)
 }

@@ -21,10 +21,13 @@ function call(raw) {
   req.url = raw.url || "/api/pages"
   req.headers = raw.headers || {}
   let body = ""
+  const sent = {}
   const res = {
     statusCode: 0,
     writableEnded: false,
-    setHeader() {},
+    setHeader(name, value) {
+      sent[String(name).toLowerCase()] = value
+    },
     end(chunk) {
       body += chunk || ""
       this.writableEnded = true
@@ -32,7 +35,7 @@ function call(raw) {
   }
   return new Promise((resolve, reject) => {
     Promise.resolve(handler(req, res))
-      .then(() => resolve({ status: res.statusCode, text: body, body: body.startsWith("{") || body.startsWith("[") ? JSON.parse(body) : null }))
+      .then(() => resolve({ status: res.statusCode, text: body, headers: sent, body: body.startsWith("{") || body.startsWith("[") ? JSON.parse(body) : null }))
       .catch(reject)
   })
 }
@@ -57,6 +60,7 @@ function post(action, email, extra = {}) {
 }
 
 async function main() {
+  assert.match(fs.readFileSync("build.cjs", "utf8"), /builder\/src\/protected-routes\.json/)
   const sql = fs.readFileSync("supabase/marketing-pages.sql", "utf8")
   assert.match(sql, /revoke all on table public.marketing_pages from anon, authenticated/)
   assert.match(sql, /published_content is not null/)
@@ -73,13 +77,22 @@ async function main() {
   assert.equal(pages.validateContent(link).ok, false)
 
   const table = []
+  const workspace = [{ id: "contact", kind: "page", title: "Staff contact headline", body: "Staff contact text.", status: "published" }]
+  const workspaceWrites = []
+  const calls = []
   let email = "owner@example.com"
   const originalFetch = global.fetch
   global.fetch = async (url, options = {}) => {
     const target = String(url)
+    const method = options.method || "GET"
+    calls.push(`${method} ${target}`)
+    if (target.includes("staff_workspace")) {
+      if (method !== "GET") workspaceWrites.push(target)
+      const rows = method === "GET" && target.includes("kind=eq.page") ? workspace : []
+      return { ok: true, status: 200, async json() { return rows } }
+    }
     if (target.includes("/auth/v1/user")) return { ok: true, status: 200, async json() { return { email } } }
     if (!target.includes("/rest/v1/marketing_pages")) throw new Error(target)
-    const method = options.method || "GET"
     if (method === "POST") {
       const row = JSON.parse(options.body)
       if (table.some((item) => item.draft_slug === row.draft_slug || item.published_slug === row.draft_slug)) {
@@ -277,6 +290,106 @@ async function main() {
   assert.equal(original.text.includes("Published about heading"), false)
   const home = await call({ method: "GET", url: "/", headers: { host: "127.0.0.1:3921" } })
   assert.match(home.text, /Expertise/)
+  assert.match(home.text, /Design pages such as Home, About, and Membership/)
+  assert.equal(home.text.includes("location.assign('/admin/pages')"), false)
+  assert.match(decodeURIComponent((home.text.match(/data-protected-staff="([^"]*)"/) || [])[1] || ""), /"expert"/)
+
+  function toolPage(slug, heading) {
+    const content = structuredClone(pages.examplePage)
+    content.content[0].props.id = `Hero-${slug}`
+    content.content[0].props.heading = heading
+    return content
+  }
+  const protectedIds = {
+    contact: "11111111-1111-4111-8111-111111111111",
+    events: "22222222-2222-4222-8222-222222222222",
+    ask: "33333333-3333-4333-8333-333333333333",
+  }
+  for (const [slug, heading] of [["contact", "Designer contact heading"], ["events", "Designer events heading"], ["ask", "Designer ask heading"]]) {
+    const content = toolPage(slug, heading)
+    table.push({
+      id: protectedIds[slug],
+      draft_title: heading,
+      draft_slug: slug,
+      draft_seo_title: heading,
+      draft_seo_description: "A designer description.",
+      draft_content: content,
+      draft_revision: 4,
+      published_title: heading,
+      published_slug: slug,
+      published_seo_title: heading,
+      published_seo_description: "A designer description.",
+      published_content: content,
+      published_at: "2026-12-03T12:00:00.000Z",
+      updated_at: "2026-12-03T12:00:00.000Z",
+      updated_by: email,
+    })
+  }
+  const markers = {
+    contact: /inquiryForm/,
+    events: /event-stack/,
+    ask: /workspaceSlot/,
+  }
+  for (const slug of ["contact", "events", "ask"]) {
+    const liveTool = await call({ method: "GET", url: `/${slug}`, headers: { host: "127.0.0.1:3921" } })
+    assert.equal(liveTool.status, 200)
+    assert.match(liveTool.text, markers[slug])
+    assert.equal(liveTool.text.includes(`Designer ${slug} heading`), false)
+    assert.equal(liveTool.headers["cache-control"], "no-store")
+    const stored = JSON.stringify(table.find((row) => row.draft_slug === slug))
+    const patches = calls.filter((item) => item.startsWith("PATCH")).length
+    const denied = await post("publish", email, {
+      id: protectedIds[slug],
+      revision: 4,
+      title: `Designer ${slug} heading`,
+      slug,
+      seoTitle: `Designer ${slug} heading`,
+      seoDescription: "A designer description.",
+      content: toolPage(slug, `Replacement ${slug} heading`),
+    })
+    assert.equal(denied.status, 400)
+    assert.equal(denied.body.saved, false)
+    assert.match(denied.body.message, /staff screen/)
+    assert.equal(JSON.stringify(table.find((row) => row.draft_slug === slug)), stored)
+    assert.equal(calls.filter((item) => item.startsWith("PATCH")).length, patches)
+  }
+  const listedTools = await post("list", email)
+  assert.equal(listedTools.body.site.some((page) => ["ask", "contact", "events"].includes(page.slug)), false)
+  assert.equal(listedTools.body.site.some((page) => page.slug === "about" && page.path === "/about"), true)
+  assert.deepEqual(listedTools.body.restore.map((page) => page.slug).sort(), ["ask", "contact", "events"])
+  const openedTool = await post("site", email, { slug: "contact" })
+  assert.equal(openedTool.body.locked, true)
+  assert.equal(openedTool.body.published, true)
+  assert.equal(openedTool.body.path, "/contact")
+  for (const slug of ["contact", "events", "ask"]) {
+    const row = table.find((item) => item.draft_slug === slug)
+    const cleared = await post("unpublish", email, { id: row.id, revision: row.draft_revision })
+    assert.equal(cleared.body.saved, true)
+    assert.equal(row.published_slug, null)
+    assert.match(row.draft_title, new RegExp(`Designer ${slug} heading`))
+  }
+  assert.equal(workspaceWrites.length, 0)
+  assert.equal(workspace[0].title, "Staff contact headline")
+  assert.equal(workspace[0].body, "Staff contact text.")
+  const restoredList = await post("list", email)
+  assert.equal(restoredList.body.restore.length, 0)
+  const contactAfter = await call({ method: "GET", url: "/contact", headers: { host: "127.0.0.1:3921" } })
+  assert.match(contactAfter.text, /inquiryForm/)
+  assert.equal(contactAfter.text.includes("Designer contact heading"), false)
+  aboutContent.content[0].props.heading = "Published about heading"
+  const aboutAgain = await post("publish", email, {
+    id: made.body.id,
+    revision: restored.body.revision,
+    title: "About CPEXA",
+    slug: "about",
+    seoTitle: "About CPEXA",
+    seoDescription: "The people behind better programs.",
+    content: aboutContent,
+  })
+  assert.equal(aboutAgain.body.saved, true)
+  const aboutDesigner = await call({ method: "GET", url: "/about", headers: { host: "127.0.0.1:3921" } })
+  assert.match(aboutDesigner.text, /Published about heading/)
+  assert.equal(aboutDesigner.text.includes("ed-story"), false)
 
   global.fetch = originalFetch
   console.log("pages tests passed")

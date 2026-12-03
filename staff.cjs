@@ -173,7 +173,8 @@ async function sectionFor(role, section, id) {
   if (section === "content") {
     const saved = await workspace.list("page")
     const answersSaved = role === "owner" ? await workspace.list("answer") : { connected: saved.connected, rows: [] }
-    const pages = workspace.PAGE_KEYS.map((key) => {
+    const owned = new Set(require("./pages.cjs").protectedStaffIds())
+    const pages = workspace.PAGE_KEYS.filter((key) => owned.has(key)).map((key) => {
       const row = (saved.rows || []).find((item) => item.id === key)
       const shown = row ? workspace.present(row) : null
       return { id: key, label: PAGES[workspace.PAGE_KEYS.indexOf(key)], title: shown ? shown.title : "", deck: shown ? shown.deck : "", image: shown ? shown.image : "", status: shown ? shown.status : "" }
@@ -184,7 +185,7 @@ async function sectionFor(role, section, id) {
       answers: answers(),
       savedAnswers: answersSaved.rows || [],
       canEditAnswers: role === "owner",
-      note: saved.connected ? "The preview matches the page. Publish replaces the live headline, text, and photo." : STORAGE,
+      note: saved.connected ? "Contact, Events, and Ask are edited here. Publish replaces the live headline, text, and photo. The form, event list, and question box stay on the page." : STORAGE,
     }
   }
   if (section === "resources") {
