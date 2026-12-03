@@ -124,6 +124,76 @@ async function main() {
   const deniedEvents = await post("staff", email)
   assert.equal(deniedEvents.status, 403)
 
+  email = "owner@example.com"
+  const offline = await post("save", email, { kind: "page", id: "about", title: "About CPEXA", status: "draft" })
+  assert.equal(offline.status, 200)
+  assert.equal(offline.body.saved, false)
+
+  const table = []
+  process.env.SUPABASE_URL = "https://abcdefghijklmnop.supabase.co"
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.service.role"
+  require("./workspace.cjs").resetWorkspaceCache()
+  global.fetch = async (url, options = {}) => {
+    const target = String(url)
+    if (target.includes("/auth/v1/user")) return { ok: true, status: 200, async json() { return { email } } }
+    if (!target.includes("/rest/v1/staff_workspace")) throw new Error(target)
+    const method = options.method || "GET"
+    if (method === "POST") {
+      const row = JSON.parse(options.body)
+      const index = table.findIndex((item) => item.kind === row.kind && item.id === row.id)
+      if (index >= 0) table[index] = row
+      else table.push(row)
+      return { ok: true, status: 201, async json() { return [row] } }
+    }
+    if (method === "DELETE") {
+      const id = decodeURIComponent(target.split("id=eq.")[1] || "")
+      const kind = (target.match(/kind=eq\.([a-z]+)/) || [])[1]
+      for (let index = table.length - 1; index >= 0; index -= 1) {
+        if (table[index].kind === kind && table[index].id === id) table.splice(index, 1)
+      }
+      return { ok: true, status: 200, async json() { return [] } }
+    }
+    if (target.includes("id=eq.")) {
+      const id = decodeURIComponent(target.split("id=eq.")[1].split("&")[0])
+      return { ok: true, status: 200, async json() { return table.filter((item) => item.kind === "staff" && item.id === id) } }
+    }
+    if (target.includes("status=eq.published")) {
+      return { ok: true, status: 200, async json() { return table.filter((item) => item.status === "published") } }
+    }
+    const kind = (target.match(/kind=eq\.([a-z]+)/) || [])[1]
+    return { ok: true, status: 200, async json() { return table.filter((item) => item.kind === kind) } }
+  }
+
+  email = "reviewer@example.com"
+  const blockedSave = await post("save", email, { kind: "page", id: "home", title: "New home", status: "published" })
+  assert.equal(blockedSave.status, 403)
+  email = "editor@example.com"
+  const deniedAnswer = await post("save", email, { kind: "answer", title: "Nope", body: "This answer should not publish.", status: "published" })
+  assert.equal(deniedAnswer.status, 403)
+  const saved = await post("save", email, { kind: "page", id: "home", title: "Expertise that moves", body: "A published deck.", status: "published" })
+  assert.equal(saved.body.saved, true)
+  assert.equal(saved.body.row.updated_by, undefined)
+  email = "owner@example.com"
+  const answer = await post("save", email, { kind: "answer", title: "Card controls", body: "Every program needs a written policy for purchases.", status: "published" })
+  assert.equal(answer.body.saved, true)
+  const added = await post("save", email, { kind: "staff", id: "extra@example.com", extra: "editor", title: "extra@example.com" })
+  assert.equal(added.body.saved, true)
+  const hostLocked = await post("remove", email, { kind: "staff", id: "owner@example.com" })
+  assert.equal(hostLocked.status, 400)
+  assert.equal((await post("save", email, { kind: "staff", id: "new1@example.com", extra: "reviewer", title: "new1@example.com" })).body.saved, true)
+  const full = await post("save", email, { kind: "staff", id: "new2@example.com", extra: "reviewer", title: "new2@example.com" })
+  assert.equal(full.status, 400)
+  const removed = await post("remove", email, { kind: "staff", id: "new1@example.com" })
+  assert.equal(removed.body.saved, true)
+  const role = await require("./account.cjs").assignedRole("extra@example.com")
+  assert.equal(role, "editor")
+  const content = await call({ method: "GET", url: "/api/content", headers: { host: "127.0.0.1:3921" } })
+  assert.equal(content.body.pages.home.title, "Expertise that moves")
+  assert.equal(JSON.stringify(content.body).includes("extra@example.com"), false)
+  assert.equal(JSON.stringify(content.body).includes("written policy"), false)
+  const published = await require("./workspace.cjs").published()
+  assert.equal(published.answers[0].answer.includes("written policy"), true)
+
   global.fetch = originalFetch
   console.log("staff tests passed")
 }

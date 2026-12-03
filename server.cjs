@@ -111,6 +111,35 @@ module.exports = async (req, res) => {
     }
     return
   }
+  if (url.pathname === "/api/content") {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.setHeader("Allow", "GET")
+      res.statusCode = 405
+      res.end()
+      return
+    }
+    try {
+      const workspace = require("./workspace.cjs")
+      const published = await workspace.published()
+      const body = JSON.stringify({
+        pages: published.pages,
+        resources: published.resources,
+        gallery: published.gallery,
+      })
+      res.statusCode = 200
+      res.setHeader("Content-Type", "application/json; charset=utf-8")
+      res.setHeader("Cache-Control", "no-store")
+      if (req.method === "HEAD") res.end()
+      else res.end(body)
+    } catch {
+      if (!res.writableEnded) {
+        res.statusCode = 200
+        res.setHeader("Content-Type", "application/json; charset=utf-8")
+        res.end(JSON.stringify({ pages: {}, resources: [], gallery: [] }))
+      }
+    }
+    return
+  }
   if (url.pathname === "/api/staff") {
     if (req.method !== "POST") {
       res.setHeader("Allow", "POST")
@@ -119,7 +148,7 @@ module.exports = async (req, res) => {
       return
     }
     try {
-      req.bodyText = await readBody(req, 4000)
+      req.bodyText = await readBody(req, 8000)
     } catch (error) {
       res.statusCode = error.status || 400
       res.setHeader("Content-Type", "application/json; charset=utf-8")

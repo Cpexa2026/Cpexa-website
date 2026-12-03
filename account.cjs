@@ -99,6 +99,16 @@ function staffRole(email) {
   return match ? match.role : false
 }
 
+async function assignedRole(email) {
+  const local = staffRole(email)
+  if (local) return local
+  try {
+    return await require("./workspace.cjs").roleFor(email)
+  } catch {
+    return false
+  }
+}
+
 function staffGate() {
   const raw = String(process.env.STAFF_ACCESS || "").trim()
   if (!raw) return "missing"
@@ -230,7 +240,7 @@ async function handleAccount(req, res) {
     }
     const user = await currentUser(req, res)
     const pay = await paymentState(user && user.email)
-    return send(res, 200, { connected: true, signedIn: Boolean(user), email: user ? user.email : "", ...pay, staff: staffRole(user && user.email), staffGate: staffGate() })
+    return send(res, 200, { connected: true, signedIn: Boolean(user), email: user ? user.email : "", ...pay, staff: user ? await assignedRole(user.email) : false, staffGate: staffGate() })
   }
   if (action === "signout") {
     const saved = readSession(req)
@@ -290,6 +300,7 @@ module.exports = {
   handleAccount,
   currentUser,
   staffRole,
+  assignedRole,
   staffAssignments,
   resetAccountLimits,
   configured,

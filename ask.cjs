@@ -128,10 +128,23 @@ function handoffAnswer() {
   return `${HANDOFF} Email a person at ${email} and include your question.`
 }
 
-function matchFaqs(question) {
+async function liveAnswers() {
+  try {
+    const workspace = require("./workspace.cjs")
+    const published = await workspace.published()
+    if (!published.connected || !published.answers.length) return faqs
+    const byId = new Map(faqs.map((item) => [item.id, item]))
+    for (const item of published.answers) byId.set(item.id, item)
+    return [...byId.values()]
+  } catch {
+    return faqs
+  }
+}
+
+function matchFaqs(question, source = faqs) {
   const words = tokens(question)
   if (!words.length) return []
-  const ranked = faqs
+  const ranked = source
     .map((faq) => {
       const focus = new Set(tokens([faq.title, faq.question, ...(faq.tags || [])].join(" ")))
       const body = new Set(tokens(faq.answer))
@@ -313,7 +326,7 @@ async function handleAsk(req, res) {
   }
   const gate = quota(req, res, ip)
   if (!gate.ok) return send(res, 429, { message: PAUSE, retryAfter: gate.retryAfter })
-  const hits = matchFaqs(question)
+  const hits = matchFaqs(question, await liveAnswers())
   const sources = hits.map((faq) => ({ id: faq.id, title: faq.title }))
   if (!hits.length) {
     return send(res, 200, { answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })

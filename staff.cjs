@@ -138,25 +138,58 @@ async function catalogSection() {
   }
 }
 
+const WRITE = {
+  page: ["owner", "editor"],
+  resource: ["owner", "editor"],
+  gallery: ["owner", "editor"],
+  answer: ["owner"],
+  inquiry: ["owner", "reviewer"],
+  staff: ["owner"],
+}
+
+const STORAGE = "Workspace storage is not connected yet. Saving stays off until the host has the workspace key and the staff table."
+
 function overview(role) {
   const copy = {
-    owner: "You can review the published site, events, resources, recordings, memberships, website inquiries, and staff assignments.",
-    editor: "You can review the published pages, events, resources, and recordings. Memberships, inquiries, and staff assignments stay with the owner and reviewer.",
-    reviewer: "You can review the inquiries sent from the website. Content, events, and memberships stay with the owner and editor.",
+    owner: "You can publish page text, resources, recording notes, and approved answers. You can also review memberships, website inquiries, and staff assignments.",
+    editor: "You can publish page text, resources, and recording notes. Approved answers, memberships, inquiries, and staff assignments stay with the owner.",
+    reviewer: "You can review the inquiries sent from the website and set a follow-up status. Content, events, and memberships stay with the owner and editor.",
   }
   return { role, sections: SECTIONS[role], summary: copy[role] }
 }
 
+function canWrite(role, kind) {
+  return Boolean(WRITE[kind] && WRITE[kind].includes(role))
+}
+
 async function sectionFor(role, section, id) {
+  const workspace = require("./workspace.cjs")
   if (section === "overview") return overview(role)
   if (section === "content") {
+    const saved = await workspace.list("page")
+    const answersSaved = role === "owner" ? await workspace.list("answer") : { connected: saved.connected, rows: [] }
+    const pages = workspace.PAGE_KEYS.map((key) => {
+      const row = (saved.rows || []).find((item) => item.id === key)
+      return { id: key, label: PAGES[workspace.PAGE_KEYS.indexOf(key)], title: row ? row.title : "", deck: row ? row.body : "", status: row ? row.status : "" }
+    })
     return {
-      pages: PAGES,
+      connected: saved.connected,
+      pages,
       answers: answers(),
-      note: "These are the pages and approved answers on the live site. Changing a page still happens in the site update, not from this screen.",
+      savedAnswers: answersSaved.rows || [],
+      canEditAnswers: role === "owner",
+      note: saved.connected ? "A published headline and deck replace the text on that page. A published answer is added to what Ask CPEXA can use." : STORAGE,
     }
   }
-  if (section === "resources") return { rows: answers() }
+  if (section === "resources") {
+    const saved = await workspace.list("resource")
+    return {
+      connected: saved.connected,
+      rows: answers(),
+      saved: saved.rows || [],
+      note: saved.connected ? "A published resource is added to the library." : STORAGE,
+    }
+  }
   if (section === "events" || section === "gallery") {
     const catalog = await catalogSection()
     if (section === "events") {
@@ -166,19 +199,58 @@ async function sectionFor(role, section, id) {
         note: "Create and edit events in Ticket Tailor. A published event appears here and on the public events page.",
       }
     }
+    const saved = await workspace.list("gallery")
     return {
+      connected: saved.connected,
       broadcast: catalog.broadcast,
       rows: catalog.recordings,
-      note: "A past online event appears here. This screen does not play the video or accept a new file.",
+      saved: saved.rows || [],
+      note: saved.connected ? "A past online event appears here. A recording note is a title and a description. This screen does not upload a video or play one." : STORAGE,
     }
   }
   if (section === "members") return members()
-  if (section === "inquiries") return id ? inquiry(id) : inquiries()
-  const account = require("./account.cjs")
-  return {
-    rows: account.staffAssignments().map((row) => ({ role: row.role, email: row.address })),
-    note: "Assignments are stored with the site host. This screen cannot add or remove a staff account yet.",
+  if (section === "inquiries") {
+    if (id) return inquiry(id)
+    const listed = await inquiries()
+    const saved = await workspace.list("inquiry")
+    const status = new Map((saved.rows || []).map((row) => [row.id, row.extra]))
+    return {
+      ...listed,
+      rows: (listed.rows || []).map((row) => ({ ...row, followUp: status.get(row.id) || "New" })),
+    }
   }
+  const account = require("./account.cjs")
+  const saved = await workspace.list("staff")
+  const host = account.staffAssignments().map((row) => ({ role: row.role, email: row.address, source: "host" }))
+  const extra = (saved.rows || [])
+    .filter((row) => !host.some((item) => item.email === row.id))
+    .map((row) => ({ role: row.extra, email: row.id, source: "workspace" }))
+  return {
+    connected: saved.connected,
+    rows: host.concat(extra).slice(0, 5),
+    limit: 5,
+    note: saved.connected ? "An email added here can open the staff page after that person signs in. This does not create a password. Assignments stored with the site host stay there." : STORAGE,
+  }
+}
+
+function staffRows(account) {
+  return account.staffAssignments()
+}
+
+async function guardStaffChange(row) {
+  const account = require("./account.cjs")
+  const host = staffRows(account)
+  if (host.some((item) => item.address === row.id)) return "That assignment is stored with the site host."
+  const workspace = require("./workspace.cjs")
+  const saved = await workspace.list("staff")
+  if (!saved.connected) return ""
+  const emails = new Set(host.map((item) => item.address))
+  for (const item of saved.rows) emails.add(item.id)
+  if (!emails.has(row.id) && emails.size >= 5) return "The staff list holds five accounts."
+  const owners = new Set(host.filter((item) => item.role === "owner").map((item) => item.address))
+  for (const item of saved.rows) if (item.extra === "owner") owners.add(item.id)
+  if (owners.size === 1 && owners.has(row.id) && row.extra !== "owner") return "The staff list needs an owner."
+  return ""
 }
 
 async function handleStaff(req, res) {
@@ -190,15 +262,22 @@ async function handleStaff(req, res) {
     return send(res, 400, { message: "The staff workspace could not read that request." })
   }
   const section = body && body.action
-  if (!SECTIONS.owner.includes(section)) return send(res, 400, { message: "The staff workspace could not read that request." })
+  if (section !== "save" && section !== "remove" && !SECTIONS.owner.includes(section)) return send(res, 400, { message: "The staff workspace could not read that request." })
   let user
   try {
     user = await require("./account.cjs").currentUser(req, res)
   } catch {
     return send(res, 200, { message: UNREACHABLE })
   }
-  const role = user && require("./account.cjs").staffRole(user.email)
+  const role = user && await require("./account.cjs").assignedRole(user.email)
   if (!user || !role) return send(res, 401, { message: SIGN_IN })
+  if (section === "save" || section === "remove") {
+    try {
+      return await changeRecord(res, role, user.email, section, body)
+    } catch {
+      return send(res, 200, { saved: false, message: UNREACHABLE })
+    }
+  }
   if (!allowed(role, section)) return send(res, 403, { message: DENIED })
   try {
     const payload = await sectionFor(role, section, textOf(body.id, 80))
@@ -207,6 +286,26 @@ async function handleStaff(req, res) {
   } catch {
     return send(res, 200, { message: UNREACHABLE })
   }
+}
+
+async function changeRecord(res, role, email, action, body) {
+  const workspace = require("./workspace.cjs")
+  const parsed = action === "remove" ? workspace.recordId(body) : workspace.normalize(body)
+  if (!parsed.ok) return send(res, 400, { saved: false, message: parsed.message })
+  if (!canWrite(role, parsed.row.kind)) return send(res, 403, { saved: false, message: DENIED })
+  if (parsed.row.kind === "staff") {
+    const reason = await guardStaffChange(parsed.row)
+    if (reason) return send(res, 400, { saved: false, message: reason })
+  }
+  if (!workspace.ready()) return send(res, 200, { saved: false, connected: false, message: STORAGE })
+  if (action === "remove") {
+    const removed = await workspace.remove(parsed.row.kind, parsed.row.id)
+    if (!removed.connected) return send(res, 200, { saved: false, connected: false, message: STORAGE })
+    return send(res, 200, { saved: true })
+  }
+  const saved = await workspace.save(parsed.row, email)
+  if (!saved.connected) return send(res, 200, { saved: false, connected: false, message: STORAGE })
+  return send(res, 200, { saved: true, row: saved.row })
 }
 
 module.exports = {
