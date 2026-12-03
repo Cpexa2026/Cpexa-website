@@ -13,13 +13,24 @@ export const motionCss = `
   .dialog-backdrop.open .dialog { animation: cpexa-dialog-in .36s cubic-bezier(.22,.61,.36,1) both; }
   .dialog-backdrop.open.is-closing { animation: cpexa-fade-out .22s ease both; pointer-events: none; }
   .dialog-backdrop.open.is-closing .dialog { animation: cpexa-dialog-out .22s ease both; }
-  .btn, .text-link, .chip, .tab, .service-item, .resource-card, .event-row, .benefit, #nav a {
-    transition: transform .2s cubic-bezier(.22,.61,.36,1), background .18s, color .18s, border-color .18s, letter-spacing .2s;
+  a, button, summary, [role="button"], .text-link, .chip, .tab, .service-item, .resource-card, .event-row, .benefit {
+    transition: transform .2s cubic-bezier(.22,.61,.36,1), background-color .18s, color .18s, border-color .18s, box-shadow .18s, letter-spacing .2s;
   }
-  .btn:hover, .service-item:hover, .resource-card:hover, .event-row:hover, .benefit:hover { transform: translateY(-3px); }
-  .btn:active, .chip:active, .tab:active { transform: translateY(0) scale(.98); }
+  a:hover, a:focus-visible, a.is-pointed,
+  button:hover, button:focus-visible, button.is-pointed,
+  summary:hover, summary:focus-visible, summary.is-pointed { transform: translateY(-2px); }
+  .btn:hover, .btn:focus-visible, .btn.is-pointed,
+  .service-item:hover, .service-item:focus-visible, .service-item.is-pointed,
+  .resource-card:hover, .resource-card:focus-visible, .resource-card.is-pointed,
+  .event-row:hover, .event-row:focus-visible, .event-row.is-pointed,
+  .benefit:hover, .benefit:focus-visible, .benefit.is-pointed { transform: translateY(-3px); }
+  .flip-card:hover, .flip-card:focus-visible, .flip-card.is-pointed,
+  .flip-toggle:hover, .flip-toggle:focus-visible, .flip-toggle.is-pointed,
+  .flip-return:hover, .flip-return:focus-visible, .flip-return.is-pointed { transform: none; }
+  a:active, button:active, .btn:active, .chip:active, .tab:active { transform: translateY(0) scale(.98); }
   .btn span, .text-link span { display: inline-block; transition: transform .2s cubic-bezier(.22,.61,.36,1); }
-  .btn:hover span, .text-link:hover span { transform: translate(3px, -2px); }
+  .btn:hover span, .btn.is-pointed span, .text-link:hover span, .text-link.is-pointed span { transform: translate(3px, -2px); }
+  :is(#nav a, .footer-links a, .utility a, .text-link):is(:hover, :focus-visible, .is-pointed),
   #nav a[aria-current="page"] { box-shadow: inset 0 -2px 0 #b99342; }
   .form-status.is-speaking:not(:empty) { animation: cpexa-fade .32s ease both; }
 }
@@ -84,6 +95,43 @@ export function mountInteractMotion(doc = globalThis.document) {
     }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 })
     for (const section of sections) seen.observe(section)
     cleanups.push(() => seen.disconnect())
+  }
+  let pointed = null
+  let pointer = null
+  const pointable = (node) => {
+    const el = node?.closest?.("a, button, summary, [role='button']")
+    if (!el || el.matches?.(".skip, .flip-card, .flip-toggle, .flip-return") || el.closest?.(".flip-card")) return null
+    return el
+  }
+  const follow = () => {
+    if (!pointer || typeof doc.elementFromPoint !== "function") return
+    const hit = pointable(doc.elementFromPoint(pointer.x, pointer.y))
+    if (hit === pointed) return
+    pointed?.classList?.remove("is-pointed")
+    hit?.classList?.add("is-pointed")
+    pointed = hit
+  }
+  const onMove = (event) => {
+    pointer = { x: event.clientX, y: event.clientY }
+    follow()
+  }
+  const onLeave = () => {
+    pointer = null
+    pointed?.classList?.remove("is-pointed")
+    pointed = null
+  }
+  if (typeof view.addEventListener === "function") {
+    view.addEventListener("pointermove", onMove, { passive: true })
+    view.addEventListener("scroll", follow, { passive: true })
+    doc.addEventListener?.("scroll", follow, { capture: true, passive: true })
+    doc.addEventListener?.("pointerleave", onLeave)
+    cleanups.push(() => {
+      view.removeEventListener("pointermove", onMove)
+      view.removeEventListener("scroll", follow)
+      doc.removeEventListener?.("scroll", follow, { capture: true })
+      doc.removeEventListener?.("pointerleave", onLeave)
+      onLeave()
+    })
   }
   return { destroy() { for (const cleanup of cleanups) cleanup() }, targets }
 }

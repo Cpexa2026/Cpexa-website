@@ -11,6 +11,9 @@ assert.match(published, /@media \(prefers-reduced-motion: no-preference\) \{[\s\
 assert.match(motionCss, /prefers-reduced-motion: no-preference/)
 assert.match(motionCss, /#pageView\.is-arriving/)
 assert.match(motionCss, /\.dialog-backdrop\.open\.is-closing/)
+assert.match(motionCss, /a:hover, a:focus-visible, a\.is-pointed/)
+assert.match(motionCss, /button:hover, button:focus-visible, button\.is-pointed/)
+assert.match(published, /\.mk-site :is\(a, button\):is\(:hover, :focus-visible\)/)
 assert.doesNotMatch(motionCss, /prefers-reduced-motion:\s*reduce/)
 
 const idle = mountInteractMotion({ getElementById() { return null }, querySelectorAll() { return [] } })
@@ -76,6 +79,39 @@ status.classList.add("form-status")
 instances[0].callback([{ target: status, addedNodes: [] }])
 assert.equal(status.classList.contains("is-speaking"), true)
 motion.destroy()
+
+const listeners = {}
+const remember = (bucket, name, fn) => { (listeners[bucket + name] ||= []).push(fn) }
+const link = { classList: list(), closest(sel) { return sel.includes("a, button") ? link : null }, matches() { return false } }
+const empty = { closest() { return null }, matches() { return false } }
+let under = link
+const pointerDoc = {
+  head,
+  body,
+  documentElement: head,
+  createElement() { return { id: "", textContent: "" } },
+  getElementById() { return null },
+  querySelectorAll() { return [] },
+  elementFromPoint() { return under },
+  addEventListener(name, fn) { remember("doc", name, fn) },
+  removeEventListener() {},
+  defaultView: {
+    MutationObserver,
+    IntersectionObserver,
+    matchMedia() { return { matches: false } },
+    addEventListener(name, fn) { remember("view", name, fn) },
+    removeEventListener() {},
+  },
+}
+const pointing = mountInteractMotion(pointerDoc)
+listeners.viewpointermove[0]({ clientX: 12, clientY: 24 })
+assert.equal(link.classList.contains("is-pointed"), true)
+listeners.viewpointermove[0]({ clientX: 12, clientY: 24 })
+assert.equal(link.classList.contains("is-pointed"), true)
+under = empty
+listeners.viewscroll[0]()
+assert.equal(link.classList.contains("is-pointed"), false)
+pointing.destroy()
 
 const reduced = mountInteractMotion({
   ...doc,
