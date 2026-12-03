@@ -98,3 +98,11 @@ Page counts are a path and a day total. Owners see them on the staff overview. W
 The structured staff editor is the place for routine page text, resources, and events. The page designer at `/admin/pages` can replace a current page until Restore. Publishing Contact, Events, or Ask from that designer replaces the form, the event list, or the question tool.
 
 CPEXA supplies the remaining resources, the Houston venue and agenda, and the counsel-written Privacy and Terms. The site does not invent those.
+
+## Accessibility check
+
+The custom screens were checked against the signed list: keyboard navigation, a visible keyboard focus indicator, labeled forms, useful error messages, heading structure, image descriptions, and readable text contrast and resizing. This is a task list. It is not a certification, and it does not include captions, document remediation, audio description, or a formal audit.
+
+A “Skip to content” link is the first control. Keyboard focus shows an orange outline. The page title is focused after a route change so a screen reader announces it, and that heading is not a control. Form fields on the contact, membership, and question screens have visible labels, and required fields explain what is missing. The two logos are named by their home links. The resource photograph uses the resource title. Small labels that fell under the readable-contrast target were darkened. At a 200% page scale the contact form stays inside the page width.
+
+Stripe Checkout, Ticket Tailor, and the Cloudflare player are third-party screens. Captions and transcripts are supplied by CPEXA.
