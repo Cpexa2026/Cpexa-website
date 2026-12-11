@@ -45,7 +45,7 @@
     "id": "membership-cost",
     "title": "Membership cost",
     "question": "How much does CPEXA membership cost?",
-    "answer": "CPEXA offers an annual Professional Membership for purchasing card and commercial card professionals. Charter Membership is $240 for the first year and is available exclusively during the Charter Membership enrollment period. Charter Members keep that designation, and later annual renewals are at the regular membership rate. Professional Membership is $399 annually after the Charter Membership enrollment period closes. Memberships are billed annually. Use the membership page to explore membership and enroll. Only one membership rate is available at a time.",
+    "answer": "CPEXA offers one annual membership for purchasing card and commercial card professionals. The first-year and renewal amounts are pending final approval. Checkout shows the amount before you pay. Memberships are billed annually. Consulting, corporate training, and workshops are priced separately. Ask CPEXA is the assistant on this site. Ask the Expert is a conversation with the CPEXA team.",
     "tags": ["membership", "price", "cost", "dues", "billing", "399", "240", "annual"]
   },
   {
@@ -59,7 +59,7 @@
     "id": "charter-member",
     "title": "Charter Member",
     "question": "What is a CPEXA Charter Member?",
-    "answer": "CPEXA Charter Members are among the first professionals to join CPEXA and are recognized for their early commitment to advancing innovation and excellence in the purchasing card profession. Charter Members receive an exclusive first-year membership rate of $240, with later annual renewals at the regular $399 rate. Charter Member benefits include a permanent Charter Member designation, an exclusive Founder’s Badge on the CPEXA profile, a personalized digital Charter Member certificate, optional recognition on CPEXA’s website, an exclusive annual Charter Member roundtable, early enrollment privileges for eligible CPEXA events and programs, and priority consideration for advisory councils, standards development committees, education development groups, and research initiatives. Charter recognition is permanent. Roundtable access, early enrollment, and participation privileges require active paid membership. Committee and initiative participation depends on qualifications, availability, and selection.",
+    "answer": "CPEXA Charter Members are among the first professionals to join CPEXA and are recognized for their early commitment to advancing innovation and excellence in the purchasing card profession. The first-year rate and the renewal rate are pending final approval. Charter Member benefits include a permanent Charter Member designation, an exclusive Founder’s Badge on the CPEXA profile, a personalized digital Charter Member certificate, optional recognition on CPEXA’s website, an exclusive annual Charter Member roundtable, early enrollment privileges for eligible CPEXA events and programs, and priority consideration for advisory councils, standards development committees, education development groups, and research initiatives. Charter recognition is permanent. Roundtable access, early enrollment, and participation privileges require active paid membership. Committee and initiative participation depends on qualifications, availability, and selection.",
     "tags": ["charter", "founder", "badge", "certificate", "roundtable"]
   },
   {
@@ -115,7 +115,7 @@
     "id": "houston",
     "title": "Houston Workshop",
     "question": "When is the Houston Workshop, and how do I register?",
-    "answer": "The events page lists a published Houston workshop with its date and registration link. Venue, time, agenda, speakers, and ticket details stay off that page until CPEXA confirms them. Nothing on the workshop page takes payment or reserves a seat.",
+    "answer": "The Houston workshop is coming in 2027. The events page does not publish a date, venue, price, or registration link. Nothing on the workshop page takes payment or reserves a seat.",
     "tags": ["houston", "workshop", "registration", "ticket", "february"]
   },
   {

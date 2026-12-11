@@ -55,7 +55,9 @@ async function main() {
 
   const unconfigured = await call({ body: note(), headers: headers() })
   assert.equal(unconfigured.status, 200)
-  assert.equal(unconfigured.body.contact, "rondadj@cpexa.com")
+  assert.equal(unconfigured.body.contact, undefined)
+  assert.match(unconfigured.body.message, /could not be sent/)
+  assert.equal(JSON.stringify(unconfigured.body).includes("rondadj"), false)
   assert.equal(unconfigured.body.sent, false)
 
   const originalFetch = global.fetch
@@ -84,7 +86,8 @@ async function main() {
   global.fetch = async () => ({ ok: false, status: 422 })
   const failed = await call({ body: note(), headers: headers({ "x-real-ip": "198.51.100.22" }) })
   assert.equal(failed.status, 502)
-  assert.equal(failed.body.contact, "rondadj@cpexa.com")
+  assert.equal(failed.body.contact, undefined)
+  assert.equal(JSON.stringify(failed.body).includes("rondadj"), false)
 
   contact.resetContactLimits()
   global.fetch = async () => ({ ok: true })

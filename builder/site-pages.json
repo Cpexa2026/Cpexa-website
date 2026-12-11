@@ -100,7 +100,7 @@
           "props": {
             "id": "RichText-membership",
             "heading": "Your member access",
-            "text": "Charter Membership is $240 for the first year, then $399 a year. Stripe shows the amount before you pay.\n\nWork with practical resources. Make time for learning. Get a second perspective from approved member sources.",
+            "text": "Final first-year and renewal pricing is pending approval. Checkout shows the amount before you pay.\n\nWork with practical resources. Make time for learning. Get a second perspective from approved member sources.",
             "width": "wide"
           }
         }
@@ -302,11 +302,11 @@
             "id": "Hero-contact",
             "eyebrow": "Contact",
             "heading": "Start a conversation.",
-            "text": "Tell us what you are working on. Your note goes to rondadj@cpexa.com.",
+            "text": "Tell us what you are working on. Your inquiry will be sent to the CPEXA team.",
             "image": "",
             "alt": "",
             "buttonLabel": "Email CPEXA",
-            "buttonLink": "mailto:rondadj@cpexa.com",
+            "buttonLink": "/contact",
             "tone": "navy",
             "motion": "still"
           }
@@ -352,7 +352,7 @@
           "props": {
             "id": "RichText-privacy",
             "heading": "Account information",
-            "text": "Creating an account stores a name and email. The password is handled by the account service. The session stays in an httpOnly cookie and is not placed in the page.\n\nAsk CPEXA: a question that matches a published answer may be sent to the model. A question that does not match is not sent. The site does not save a per-member conversation history.\n\nThe contact form is addressed to rondadj@cpexa.com. When mail delivery is connected, the site emails the message there and does not keep a copy.",
+            "text": "Creating an account stores a name and email. The password is handled by the account service. The session stays in an httpOnly cookie and is not placed in the page.\n\nAsk CPEXA: a question that matches a published answer may be sent to the model. A question that does not match is not sent. The site does not save a per-member conversation history.\n\nYour inquiry will be sent to the CPEXA team. When mail delivery is connected, the site sends the message and does not keep a copy.",
             "width": "wide"
           }
         }
@@ -388,7 +388,7 @@
           "props": {
             "id": "RichText-terms",
             "heading": "Membership and the site",
-            "text": "Charter Membership is $240 for the first year, then $399 a year. Memberships are billed annually and paid in full. Fees are nonrefundable unless a later written term says otherwise. Memberships are individual and nontransferable.\n\nPublic pages, published answers, and the public articles are open. The events page lists a published workshop and its registration link. The page does not take payment or reserve a seat.",
+            "text": "Membership pricing is pending final approval. Memberships are billed annually and paid in full. Fees are nonrefundable unless a later written term says otherwise. Memberships are individual and nontransferable.\n\nPublic pages, published answers, and the public articles are open. The Houston workshop is listed as coming in 2027. Registration is not published. The page does not take payment or reserve a seat.",
             "width": "wide"
           }
         }

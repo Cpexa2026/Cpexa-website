@@ -37,7 +37,7 @@ Create events in Ticket Tailor and publish the ones that should appear. In the T
 
 For the broadcast line, create a Cloudflare API token that can read Stream, and set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_STREAM_TOKEN` in the same Vercel project, then redeploy. On December 1, 2026 the live site reached Cloudflare Stream. The online-viewing line can say Stream is connected. The route only lists live inputs. It does not create one, and it does not return a playback URL. The video gallery at `/members/recordings` shows past online events for members as a collage in date order. Choosing one opens that recording in a dialog. The dialog does not play a video.
 
-Membership uses Explore membership. Creating an account does not take payment or start a membership. When Stripe is configured, a signed-in person can continue from the membership page to Stripe Checkout. The page states Charter Membership at $240 for the first year, then $399 a year, when the charter coupon is set. Member pages stay samples until Stripe reports an active subscription. The membership page links to the published program-value article.
+Membership uses Explore membership. Creating an account does not take payment or start a membership. When Stripe is configured, a signed-in person can continue from the membership page to Stripe Checkout. The page does not publish a first-year or renewal price until CPEXA approves the figures. Checkout still charges the price already configured. Member pages stay samples until Stripe reports an active subscription. The membership page links to the published program-value article.
 
 ## Accounts
 
@@ -57,7 +57,7 @@ The contact form, and the consulting, training, and human-assistance notes, are 
 
 ## Payments
 
-`POST /api/billing` opens Stripe Checkout for the signed-in account. The price is `STRIPE_PRICE_ID`. When `STRIPE_COUPON_ID` is set, that coupon applies to the first invoice and the page offers Charter Membership at $240 for the first year, then $399 a year. Without the coupon, the page offers Professional Membership at $399 a year. Stripe shows the amount before payment. The success page does not grant membership by itself. The site reads an active subscription from Stripe for that account email.
+`POST /api/billing` opens Stripe Checkout for the signed-in account. The price is `STRIPE_PRICE_ID`. When `STRIPE_COUPON_ID` is set, that coupon applies to the first invoice. The public page does not state the dollar amounts until CPEXA approves them. Checkout shows the amount before payment. The success page does not grant membership by itself. The site reads an active subscription from Stripe for that account email.
 
 Set `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, and `STRIPE_COUPON_ID` in the Vercel project, then redeploy so the build can copy them. Add a webhook endpoint at `https://cpexa-website.vercel.app/api/stripe-webhook` for `checkout.session.completed`, `customer.subscription.updated`, and `customer.subscription.deleted`. Put its signing secret in `STRIPE_WEBHOOK_SECRET` and redeploy. Until that secret is set, checkout can still open and an active subscription still counts, but Stripe cannot notify the site.
 

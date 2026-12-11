@@ -1,16 +1,16 @@
 const CONTACT = "rondadj@cpexa.com"
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
-const CATEGORIES = new Set(["General inquiry", "Consulting", "Corporate training", "Events & registration", "Membership", "Human assistance"])
+const CATEGORIES = new Set(["General inquiry", "Consulting", "Corporate training", "Events & registration", "Membership", "Human assistance", "Workshop interest"])
 const HOUR_LIMIT = 5
 const TOTAL_LIMIT = 40
 const attempts = new Map()
 const totals = { hour: 0, count: 0 }
 
-const NOT_CONNECTED = "Mail delivery is not connected on this copy. Email rondadj@cpexa.com directly."
+const NOT_CONNECTED = "Your inquiry could not be sent. Nothing was stored."
 const INVALID = "Check your name, email, and message, then try again."
-const PAUSED = "The contact form is pausing new notes. Email rondadj@cpexa.com directly, or try again later."
-const FAILED = "The note could not be sent. Email rondadj@cpexa.com directly."
-const SENT = "Your note was sent to rondadj@cpexa.com. CPEXA will reply by email."
+const PAUSED = "The contact form is pausing new notes. Try again later."
+const FAILED = "The note could not be sent. Nothing was stored."
+const SENT = "Your inquiry was sent to the CPEXA team."
 
 function resetContactLimits() {
   attempts.clear()
@@ -38,6 +38,11 @@ function sameOrigin(req) {
   } catch {
     return false
   }
+}
+
+function inquiryDestination() {
+  const configured = emailOf(process.env.CPEXA_INQUIRY_EMAIL || process.env.CPEXA_PERSON_EMAIL || "")
+  return configured || CONTACT
 }
 
 function send(res, status, payload) {
@@ -103,7 +108,7 @@ async function deliver({ name, email, category, message, reference }) {
     },
     body: JSON.stringify({
       from: fromAddress(),
-      to: [CONTACT],
+      to: [inquiryDestination()],
       reply_to: email,
       subject: `CPEXA website: ${category}${reference ? ` ${reference}` : ""}`,
       text: `Name: ${name}\nReply email: ${email}\nCategory: ${category}${reference ? `\nReference: ${reference}` : ""}\n\n${message}\n`,
@@ -122,21 +127,22 @@ async function handleContact(req, res) {
     return send(res, 400, { sent: false, reason: "invalid", message: INVALID })
   }
   if (body && body.company) return send(res, 200, { sent: true, message: SENT })
-  const name = plain(body && body.name, 80)
+  const workshop = plain(body && body.category, 40) === "Workshop interest"
+  const name = plain(body && body.name, 80) || (workshop ? "(not provided)" : "")
   const email = emailOf(body && body.email)
   const category = plain(body && body.category, 40)
   const message = plain(body && body.message, 2000)
   if (!name || !email || !CATEGORIES.has(category) || message.length < 2 || body.consent !== true) {
     return send(res, 400, { sent: false, reason: "invalid", message: INVALID })
   }
-  if (!allowAttempt(clientIp(req))) return send(res, 429, { sent: false, reason: "paused", contact: CONTACT, message: PAUSED })
-  if (!configured()) return send(res, 200, { sent: false, reason: "unconfigured", contact: CONTACT, message: NOT_CONNECTED })
+  if (!allowAttempt(clientIp(req))) return send(res, 429, { sent: false, reason: "paused", message: PAUSED })
+  if (!configured()) return send(res, 200, { sent: false, reason: "unconfigured", message: NOT_CONNECTED })
   const reference = category === "Human assistance" ? require("./member.cjs").referenceCode() : ""
   try {
     const ok = await deliver({ name, email, category, message, reference })
-    if (!ok) return send(res, 502, { sent: false, reason: "failed", contact: CONTACT, message: FAILED })
+    if (!ok) return send(res, 502, { sent: false, reason: "failed", message: FAILED })
   } catch {
-    return send(res, 502, { sent: false, reason: "failed", contact: CONTACT, message: FAILED })
+    return send(res, 502, { sent: false, reason: "failed", message: FAILED })
   }
   if (reference) {
     try {
@@ -153,7 +159,7 @@ async function handleContact(req, res) {
       /* The email already carries the reference. */
     }
   }
-  return send(res, 200, { sent: true, contact: CONTACT, reference, message: reference ? `${SENT} Your reference is ${reference}.` : SENT })
+  return send(res, 200, { sent: true, reference, message: reference ? `${SENT} Your reference is ${reference}.` : SENT })
 }
 
 module.exports = {

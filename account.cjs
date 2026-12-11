@@ -189,11 +189,11 @@ function failureMessage(action, status, payload) {
   return "Account setup could not be completed. Try again in a moment."
 }
 
-function redirectTo(req) {
+function redirectTo(req, path = "/reset-password") {
   const host = String(req.headers.host || "")
   if (!/^[a-z0-9.-]+(?::\d+)?$/i.test(host)) return ""
   const proto = req.headers["x-forwarded-proto"] === "https" ? "https" : "http"
-  return `${proto}://${host}/reset-password`
+  return `${proto}://${host}${path}`
 }
 
 async function createStaffAccount(email, name, redirectTo) {
@@ -219,14 +219,29 @@ async function createStaffAccount(email, name, redirectTo) {
   return { ok: false, message: "The staff account could not be created. Try again in a moment." }
 }
 
+function authRejected(status) {
+  return status === 400 || status === 401 || status === 403
+}
+
 async function currentUser(req, res) {
   const saved = readSession(req)
   if (!saved || !configured()) return null
-  let user = await supabase("/user", { method: "GET", token: saved.access })
+  let user
+  try {
+    user = await supabase("/user", { method: "GET", token: saved.access })
+  } catch {
+    return null
+  }
   if (!user.ok) {
-    const refreshed = await supabase("/token?grant_type=refresh_token", { body: { refresh_token: saved.refresh } })
+    if (!authRejected(user.status)) return null
+    let refreshed
+    try {
+      refreshed = await supabase("/token?grant_type=refresh_token", { body: { refresh_token: saved.refresh } })
+    } catch {
+      return null
+    }
     if (!refreshed.ok || !refreshed.payload.access_token) {
-      clearSession(res, req)
+      if (authRejected(refreshed.status)) clearSession(res, req)
       return null
     }
     writeSession(res, req, refreshed.payload)
@@ -304,7 +319,9 @@ async function handleAccount(req, res) {
     if (action === "signup") {
       const name = nameOf(body.name)
       if (!name) return send(res, 400, { message: "Enter the name for the account." })
-      const result = await supabase("/signup", { body: { email, password, data: { full_name: name } } })
+      const confirm = redirectTo(req, "/join/confirmed")
+      const path = confirm ? `/signup?redirect_to=${encodeURIComponent(confirm)}` : "/signup"
+      const result = await supabase(path, { body: { email, password, data: { full_name: name, display_name: name } } })
       if (!result.ok) return send(res, 200, { connected: true, message: failureMessage(action, result.status, result.payload) })
       if (result.payload.access_token && result.payload.refresh_token) writeSession(res, req, result.payload)
       return send(res, 200, {

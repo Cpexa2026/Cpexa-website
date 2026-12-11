@@ -82,8 +82,9 @@ async function main() {
 
   ask.resetAskLimits()
   const price = await askQuestion("What is the membership price?", "203.0.113.11")
-  assert.match(price.body.answer, /\$240/)
-  assert.match(price.body.answer, /\$399/)
+  assert.match(price.body.answer, /pending final approval/)
+  assert.doesNotMatch(price.body.answer, /\$240/)
+  assert.doesNotMatch(price.body.answer, /\$399/)
   assert.match(price.body.answer, /annual/i)
   assert.doesNotMatch(price.body.answer, /first 100|100 Charter|enrollment cap/i)
 
@@ -110,8 +111,8 @@ async function main() {
   ask.resetAskLimits()
   const person = await askQuestion("What is the weather in Houston?", "203.0.113.22")
   assert.equal(person.body.mode, "handoff")
-  assert.match(person.body.answer, /person@cpexa.com/)
-  assert.equal(person.body.email, "person@cpexa.com")
+  assert.match(person.body.answer, /Bring in a CPEXA expert/)
+  assert.equal(person.body.email, undefined)
   assert.doesNotMatch(person.body.answer, /February/)
   delete process.env.CPEXA_PERSON_EMAIL
 

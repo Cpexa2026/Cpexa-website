@@ -129,9 +129,7 @@ function personEmail() {
 }
 
 function handoffAnswer() {
-  const email = personEmail()
-  if (!email) return `${HANDOFF} Use the contact page to reach a person.`
-  return `${HANDOFF} Email a person at ${email} and include your question.`
+  return `${HANDOFF} Bring in a CPEXA expert if you want the team to follow up. Ask CPEXA cannot promise to catch every incorrect answer.`
 }
 
 async function liveAnswers() {
@@ -320,7 +318,7 @@ async function handleAsk(req, res) {
   } catch {
     return send(res, 400, { message: "Ask a short question in your own words." })
   }
-  if (body && (body.website || body.company)) return send(res, 200, { answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })
+  if (body && (body.website || body.company)) return send(res, 200, { answer: handoffAnswer(), sources: [], mode: "handoff" })
   const question = normalize(body && body.question)
   if (question.length < 2) return send(res, 400, { message: "Ask a short question in your own words." })
   if (holdsPrivateDetail(question)) {
@@ -363,7 +361,7 @@ async function handleAsk(req, res) {
     return send(res, 200, payload)
   }
   if (!hits.length) {
-    return finish({ answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })
+    return finish({ answer: handoffAnswer(), sources: [], mode: "handoff" })
   }
   if (!openAiKey()) {
     return finish({ answer: hits[0].answer, sources, mode: "faq", reason: "no-key" })
@@ -380,7 +378,7 @@ async function handleAsk(req, res) {
     let answer = await modelAnswer(question, hits, "", history)
     if (copiedAnswer(answer, hits)) answer = await modelAnswer(question, hits, answer, history)
     if (/^handoff\b/i.test(answer)) {
-      return finish({ answer: handoffAnswer(), email: personEmail(), sources: [], mode: "handoff" })
+      return finish({ answer: handoffAnswer(), sources: [], mode: "handoff" })
     }
     return finish({ answer, sources, mode: "openai" })
   } catch (error) {

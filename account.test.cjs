@@ -150,7 +150,7 @@ async function main() {
   global.fetch = async (url, opts = {}) => {
     const entry = { url: String(url), method: opts.method || "GET", body: opts.body ? JSON.parse(opts.body) : undefined, headers: opts.headers }
     calls.push(entry)
-    if (entry.url.endsWith("/signup")) {
+    if (entry.url.includes("/auth/v1/signup")) {
       return jsonResponse(200, { access_token: "access-token-value", refresh_token: "refresh-token-value" })
     }
     if (entry.url.endsWith("/token?grant_type=password")) {
@@ -181,8 +181,9 @@ async function main() {
   assert.equal(saved.body.signedIn, true)
   assert.equal(saved.raw.includes("access-token-value"), false)
   assert.equal(saved.raw.includes("refresh-token-value"), false)
-  assert.equal(calls[0].url, `${REF}/auth/v1/signup`)
-  assert.deepEqual(calls[0].body, { email: "member@example.com", password: "long-enough", data: { full_name: "Member Example" } })
+  assert.match(calls[0].url, /\/auth\/v1\/signup\?redirect_to=/)
+  assert.match(decodeURIComponent(calls[0].url), /\/join\/confirmed$/)
+  assert.deepEqual(calls[0].body, { email: "member@example.com", password: "long-enough", data: { full_name: "Member Example", display_name: "Member Example" } })
   assert.equal(calls[0].headers.apikey, KEY)
   const session = cookieValue(saved.headers["set-cookie"])
   assert.deepEqual(session, { access: "access-token-value", refresh: "refresh-token-value" })

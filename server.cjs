@@ -165,7 +165,7 @@ module.exports = async (req, res) => {
       if (!res.writableEnded) {
         res.statusCode = 500
         res.setHeader("Content-Type", "application/json; charset=utf-8")
-        res.end(JSON.stringify({ sent: false, contact: "rondadj@cpexa.com", message: "The note could not be sent. Email rondadj@cpexa.com directly." }))
+        res.end(JSON.stringify({ sent: false, message: "The note could not be sent. Nothing was stored." }))
       }
     }
     return

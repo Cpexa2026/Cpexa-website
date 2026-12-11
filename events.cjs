@@ -289,8 +289,70 @@ async function syncGallery() {
   return { added, message: added ? `${added} recording${added === 1 ? "" : "s"} added to the gallery.` : "No new recording is ready." }
 }
 
+const WORKSHOP = {
+  id: "houston-workshop",
+  series: "CPEXA 2027 Workshop Series",
+  headline: "Good ideas. Better together.",
+  summary: "Connect with industry professionals, expand your knowledge, and explore practical strategies to advance your purchasing card program.",
+  detail: "Our upcoming workshops will bring industry expertise, meaningful conversations, and real-world solutions together.",
+  coming: "Coming in 2027",
+}
+
+function allowedIds() {
+  const found = new Set()
+  for (const part of String(process.env.PUBLIC_EVENT_IDS || "").split(",")) {
+    const id = publicId(part)
+    if (id) found.add(id)
+  }
+  return found
+}
+
+function withoutCheckout(event) {
+  const copy = { ...event }
+  delete copy.checkoutUrl
+  return copy
+}
+
+async function viewer(req) {
+  try {
+    const account = require("./account.cjs")
+    const user = await account.currentUser(req, null)
+    if (!user || !user.email) return { staff: false, member: false }
+    const role = await account.assignedRole(user.email)
+    const staff = role === "owner" || role === "editor"
+    let member = false
+    try {
+      member = await require("./billing.cjs").memberFor(user.email)
+    } catch {
+      member = false
+    }
+    return { staff, member }
+  } catch {
+    return { staff: false, member: false }
+  }
+}
+
 async function handleEvents(req, res) {
-  return send(res, 200, await loadCatalog())
+  const full = await loadCatalog()
+  const url = new URL(req.url || "/api/events", "https://cpexa.invalid")
+  const access = await viewer(req)
+  const staffTesting = url.searchParams.get("access") === "testing" && access.staff
+  const allowed = allowedIds()
+  const events = staffTesting
+    ? full.events || []
+    : (full.events || []).filter((event) => allowed.has(event.id)).map(withoutCheckout)
+  let recordings = []
+  if (staffTesting) recordings = (full.recordings || []).map(withoutCheckout)
+  else if (access.member) recordings = (full.recordings || []).filter((event) => allowed.has(event.id)).map(withoutCheckout)
+  return send(res, 200, {
+    events,
+    recordings,
+    broadcast: full.broadcast,
+    boxOffice: full.boxOffice,
+    stream: full.stream,
+    workshop: WORKSHOP,
+    testing: Boolean(staffTesting),
+  })
 }
 
 module.exports = { handleEvents, loadCatalog, resetEventsCache, playbackFor, syncGallery }
