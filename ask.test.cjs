@@ -82,9 +82,9 @@ async function main() {
 
   ask.resetAskLimits()
   const price = await askQuestion("What is the membership price?", "203.0.113.11")
-  assert.match(price.body.answer, /pending final approval/)
-  assert.doesNotMatch(price.body.answer, /\$240/)
-  assert.doesNotMatch(price.body.answer, /\$399/)
+  assert.match(price.body.answer, /\$240/)
+  assert.match(price.body.answer, /\$399/)
+  assert.match(price.body.answer, /\$299/)
   assert.match(price.body.answer, /annual/i)
   assert.doesNotMatch(price.body.answer, /first 100|100 Charter|enrollment cap/i)
 

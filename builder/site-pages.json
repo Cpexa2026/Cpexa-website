@@ -100,7 +100,7 @@
           "props": {
             "id": "RichText-membership",
             "heading": "Your member access",
-            "text": "Final first-year and renewal pricing is pending approval. Checkout shows the amount before you pay.\n\nWork with practical resources. Make time for learning. Get a second perspective from approved member sources.",
+            "text": "Charter Membership is $240 for the first year through December 31, 2027. Beginning January 1, 2028, the standard first year is $399. Continuous membership renews at $299. Checkout shows the amount before you pay.\n\nWork with practical resources. Make time for learning. Get a second perspective from approved member sources.",
             "width": "wide"
           }
         }
@@ -388,7 +388,7 @@
           "props": {
             "id": "RichText-terms",
             "heading": "Membership and the site",
-            "text": "Membership pricing is pending final approval. Memberships are billed annually and paid in full. Fees are nonrefundable unless a later written term says otherwise. Memberships are individual and nontransferable.\n\nPublic pages, published answers, and the public articles are open. The Houston workshop is listed as coming in 2027. Registration is not published. The page does not take payment or reserve a seat.",
+            "text": "Charter Membership is $240 for the first year through December 31, 2027. Beginning January 1, 2028, the standard first year is $399. Continuous membership renews at $299. Memberships are billed annually and paid in full. Fees are nonrefundable. A failed renewal payment has a 30-day grace period with full membership access. Memberships are individual and nontransferable.\n\nPublic pages, published answers, and the public articles are open. The Houston workshop is listed as coming in 2027. Registration is not published. The page does not take payment or reserve a seat.",
             "width": "wide"
           }
         }

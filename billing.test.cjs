@@ -123,6 +123,8 @@ async function main() {
     calls.push({ url: target, body: opts.body, method: opts.method || "GET" })
     if (target.includes("/auth/v1/user")) return jsonResponse(200, { email: "member@example.com", id: "user-1" })
     if (target.includes("/v1/customers?")) return jsonResponse(200, { data: [] })
+    if (target.includes("/v1/subscriptions/search")) return jsonResponse(200, { data: [] })
+    if (target.includes("/v1/prices")) return jsonResponse(200, { data: [{ id: "price_charter240", unit_amount: 24000, active: true }] })
     if (target.endsWith("/v1/customers")) return jsonResponse(200, { id: "cus_new" })
     if (target.endsWith("/v1/checkout/sessions")) {
       return jsonResponse(200, { url: "https://checkout.stripe.com/c/pay/cs_test_a" })
@@ -137,8 +139,9 @@ async function main() {
   assert.equal(opened.status, 200)
   assert.equal(opened.body.url, "https://checkout.stripe.com/c/pay/cs_test_a")
   const sent = calls.find((row) => row.url.endsWith("/v1/checkout/sessions"))
-  assert.match(sent.body, new RegExp(`line_items%5B0%5D%5Bprice%5D=${PRICE}`))
-  assert.match(sent.body, new RegExp(`discounts%5B0%5D%5Bcoupon%5D=${COUPON}`))
+  assert.match(sent.body, /line_items%5B0%5D%5Bprice%5D=price_charter240/)
+  assert.doesNotMatch(sent.body, /discounts%5B0%5D/)
+  assert.match(sent.body, /metadata%5Brate%5D=charter/)
   assert.doesNotMatch(sent.body, /price_evil/)
   assert.match(sent.body, /customer=cus_new/)
   assert.doesNotMatch(sent.body, /customer_email/)
@@ -180,6 +183,24 @@ async function main() {
     throw new Error(`unexpected membership request ${target}`)
   }
   assert.equal(await billing.memberFor("member@example.com"), true)
+  const recent = Math.floor(Date.now() / 1000) - 2 * 24 * 60 * 60
+  global.fetch = async (url) => {
+    const target = String(url)
+    if (target.includes("/v1/customers?")) return jsonResponse(200, { data: [{ id: "cus_grace" }] })
+    if (target.includes("/v1/subscriptions?")) {
+      return jsonResponse(200, { data: [{ id: "sub_grace", status: "past_due", latest_invoice: { created: recent, status_transitions: { finalized_at: recent } } }] })
+    }
+    throw new Error(`unexpected membership request ${target}`)
+  }
+  assert.equal(await billing.memberFor("member@example.com"), true)
+  const expired = Math.floor(Date.now() / 1000) - 40 * 24 * 60 * 60
+  global.fetch = async (url) => {
+    const target = String(url)
+    if (target.includes("/v1/customers?")) return jsonResponse(200, { data: [{ id: "cus_lapsed" }] })
+    if (target.includes("/v1/subscriptions?")) return jsonResponse(200, { data: [{ id: "sub_old", status: "past_due", latest_invoice: { created: expired } }] })
+    throw new Error(`unexpected membership request ${target}`)
+  }
+  assert.equal(await billing.memberFor("member@example.com"), false)
   const confirmCalls = []
   global.fetch = async (url, opts = {}) => {
     const target = String(url)
@@ -289,7 +310,13 @@ async function main() {
 
   global.fetch = originalFetch
   delete process.env.STRIPE_COUPON_ID
-  assert.equal(billing.offer(), "professional")
+  assert.equal(billing.offer(), "charter")
+  const rates = require("./rates.cjs")
+  assert.equal(rates.charterOpen(new Date("2027-12-31T18:00:00Z")), true)
+  assert.equal(rates.charterOpen(new Date("2028-01-01T06:00:00Z")), false)
+  assert.equal(rates.enrollmentQuote({ now: new Date("2028-01-02T18:00:00Z"), lapsed: false }).firstCents, 39900)
+  assert.equal(rates.enrollmentQuote({ now: new Date("2026-12-14T18:00:00Z"), lapsed: true }).firstCents, 39900)
+  assert.equal(rates.enrollmentQuote({ now: new Date("2026-12-14T18:00:00Z"), lapsed: false }).renewalCents, 29900)
 
   const built = spawnSync(process.execPath, ["build.cjs"], {
     cwd: __dirname,

@@ -1,10 +1,13 @@
 const crypto = require("node:crypto")
+const rates = require("./rates.cjs")
 
 const NOT_OPEN = "Payment is not open yet. Nothing was charged."
 const SIGN_IN = "Sign in before payment. Nothing was charged."
 const PAUSE = "Payment is pausing new attempts. Try again later."
 const UNREACHABLE = "Payment could not be reached. Nothing was charged."
 const FAILED = "Payment could not be started. Nothing was charged."
+const ALREADY = "This account already has membership. Nothing new was charged."
+const GRACE_OPEN = "Your renewal payment is in the 30-day grace period. Update the payment method to keep membership. Nothing new was charged."
 const HOUR_LIMIT = 10
 const attempts = new Map()
 
@@ -32,8 +35,8 @@ function paymentsConfigured() {
   return Boolean(secret() && price())
 }
 
-function offer() {
-  return coupon() ? "charter" : "professional"
+function offer(now = new Date()) {
+  return rates.charterOpen(now) ? "charter" : "standard"
 }
 
 function resetBillingLimits() {
@@ -127,6 +130,17 @@ function openMembership(status) {
   return status === "active" || status === "trialing"
 }
 
+function entitled(subscription, now = Date.now()) {
+  return openMembership(subscription && subscription.status) || rates.inGrace(subscription, now)
+}
+
+function lapsedStatus(subscription, now = Date.now()) {
+  if (!subscription) return false
+  if (subscription.status === "canceled" || subscription.status === "unpaid") return true
+  if (subscription.status !== "past_due" || !rates.graceStart(subscription)) return false
+  return !rates.inGrace(subscription, now)
+}
+
 async function customersFor(email) {
   const query = new URLSearchParams({ email, limit: "10" })
   const result = await stripe(`/customers?${query}`)
@@ -139,28 +153,94 @@ async function customerFor(email) {
   return found[0] || ""
 }
 
-async function customerHasMembership(customer) {
-  const result = await stripe(`/subscriptions?customer=${encodeURIComponent(customer)}&status=all&limit=10`)
-  const rows = result.ok && Array.isArray(result.payload.data) ? result.payload.data : []
-  return rows.some((row) => openMembership(row.status))
+async function subscriptionsFor(customer) {
+  const query = new URLSearchParams({ customer, status: "all", limit: "10" })
+  query.append("expand[]", "data.latest_invoice")
+  const result = await stripe(`/subscriptions?${query}`)
+  if (!result.ok) throw new Error("subscriptions")
+  return Array.isArray(result.payload.data) ? result.payload.data : []
 }
 
-async function memberByMetadata(email) {
+async function subscriptionsByMetadata(email) {
   const query = `metadata['email']:'${email}'`
   const result = await stripe(`/subscriptions/search?${new URLSearchParams({ query, limit: "10" })}`)
-  const rows = result.ok && Array.isArray(result.payload.data) ? result.payload.data : []
-  return rows.some((row) => openMembership(row.status))
+  if (!result.ok) return []
+  return Array.isArray(result.payload.data) ? result.payload.data : []
+}
+
+async function standingFor(email, now = Date.now()) {
+  if (!paymentsConfigured()) return { member: false, grace: false, lapsed: false, closeIds: [] }
+  const normalized = plainEmail(email)
+  if (!normalized) return { member: false, grace: false, lapsed: false, closeIds: [] }
+  const customers = await customersFor(normalized)
+  const rows = []
+  for (const customer of customers) rows.push(...await subscriptionsFor(customer))
+  if (!rows.length) rows.push(...await subscriptionsByMetadata(normalized))
+  let lapsed = false
+  const closeIds = []
+  for (const row of rows) {
+    if (entitled(row, now)) return { member: true, grace: rates.inGrace(row, now), lapsed: false, closeIds: [] }
+    if (lapsedStatus(row, now)) {
+      lapsed = true
+      if (row.status === "past_due" && /^sub_[A-Za-z0-9]+$/.test(row.id)) closeIds.push(row.id)
+    }
+  }
+  return { member: false, grace: false, lapsed, closeIds }
 }
 
 async function memberFor(email) {
-  if (!paymentsConfigured()) return false
-  const normalized = plainEmail(email)
-  if (!normalized) return false
-  const customers = await customersFor(normalized)
-  for (const customer of customers) {
-    if (await customerHasMembership(customer)) return true
-  }
-  return memberByMetadata(normalized)
+  return (await standingFor(email)).member
+}
+
+async function ensurePrice(lookupKey, unitAmount, productName) {
+  const query = new URLSearchParams({ limit: "1" })
+  query.append("lookup_keys[]", lookupKey)
+  const found = await stripe(`/prices?${query}`)
+  const row = found.ok && Array.isArray(found.payload.data) ? found.payload.data[0] : null
+  if (row && row.unit_amount === unitAmount && row.active !== false && /^price_[A-Za-z0-9]+$/.test(row.id)) return row.id
+  const created = await stripe("/prices", {
+    method: "POST",
+    body: {
+      currency: "usd",
+      unit_amount: String(unitAmount),
+      "recurring[interval]": "year",
+      lookup_key: lookupKey,
+      transfer_lookup_key: "true",
+      "product_data[name]": productName,
+    },
+  })
+  const id = created.payload && created.payload.id
+  return created.ok && /^price_[A-Za-z0-9]+$/.test(id) ? id : ""
+}
+
+async function scheduleRenewal(subscriptionId) {
+  if (!/^sub_[A-Za-z0-9]+$/.test(String(subscriptionId || ""))) return false
+  const current = await stripe(`/subscriptions/${subscriptionId}`)
+  if (!current.ok || !current.payload) return false
+  if (current.payload.schedule) return true
+  const item = current.payload.items && current.payload.items.data && current.payload.items.data[0]
+  const currentPrice = item && (typeof item.price === "string" ? item.price : item.price && item.price.id)
+  const periodEnd = Number(current.payload.current_period_end)
+  if (!/^price_[A-Za-z0-9]+$/.test(String(currentPrice || "")) || !periodEnd) return false
+  const renewalPrice = await ensurePrice("cpexa-renewal-299", rates.AMOUNTS.renewal, "CPEXA Membership renewal")
+  if (!renewalPrice || renewalPrice === currentPrice) return Boolean(renewalPrice)
+  const created = await stripe("/subscription_schedules", { method: "POST", body: { from_subscription: subscriptionId } })
+  const phase = created.ok && created.payload && Array.isArray(created.payload.phases) ? created.payload.phases[0] : null
+  const phasePrice = phase && phase.items && phase.items[0] && (typeof phase.items[0].price === "string" ? phase.items[0].price : phase.items[0].price && phase.items[0].price.id)
+  if (!created.ok || !phase || !phase.start_date || !/^price_[A-Za-z0-9]+$/.test(String(phasePrice || ""))) return false
+  const updated = await stripe(`/subscription_schedules/${created.payload.id}`, {
+    method: "POST",
+    body: {
+      end_behavior: "release",
+      "phases[0][items][0][price]": phasePrice,
+      "phases[0][items][0][quantity]": "1",
+      "phases[0][start_date]": String(phase.start_date),
+      "phases[0][end_date]": String(periodEnd),
+      "phases[1][items][0][price]": renewalPrice,
+      "phases[1][items][0][quantity]": "1",
+    },
+  })
+  return updated.ok
 }
 
 function sessionIdOf(value) {
@@ -184,12 +264,18 @@ async function confirmCheckout(user, sessionId) {
   const subscription = typeof session.subscription === "string" ? session.subscription : ""
   if (!/^cus_[A-Za-z0-9]+$/.test(customer) || !/^sub_[A-Za-z0-9]+$/.test(subscription)) return false
   const current = await stripe(`/subscriptions/${subscription}`)
-  if (!current.ok || !openMembership(current.payload && current.payload.status)) return false
+  if (!current.ok || !entitled(current.payload)) return false
   const saved = await stripe(`/customers/${customer}`, {
     method: "POST",
     body: { email, "metadata[email]": email },
   })
-  return saved.ok
+  if (!saved.ok) return false
+  try {
+    await scheduleRenewal(subscription)
+  } catch {
+    /* The payment is already recorded. The renewal schedule can be repaired. */
+  }
+  return true
 }
 
 async function handleBilling(req, res) {
@@ -233,6 +319,12 @@ async function handleBilling(req, res) {
     }
   }
   try {
+    const standing = await standingFor(user.email)
+    if (standing.member) return send(res, 200, { connected: true, member: true, grace: standing.grace, message: standing.grace ? GRACE_OPEN : ALREADY })
+    for (const id of standing.closeIds) {
+      const closed = await stripe(`/subscriptions/${id}`, { method: "DELETE" })
+      if (!closed.ok) return send(res, 200, { connected: true, message: FAILED })
+    }
     let customer = await customerFor(user.email)
     if (!customer) {
       const created = await stripe("/customers", {
@@ -242,14 +334,21 @@ async function handleBilling(req, res) {
       const id = created.payload && created.payload.id
       if (created.ok && /^cus_[A-Za-z0-9]+$/.test(id)) customer = id
     }
+    const quote = rates.enrollmentQuote({ lapsed: standing.lapsed })
+    const charge = await ensurePrice(quote.lookupKey, quote.firstCents, quote.productName)
+    if (!charge) return send(res, 200, { connected: true, message: FAILED })
     const fields = {
       mode: "subscription",
-      "line_items[0][price]": price(),
+      "line_items[0][price]": charge,
       "line_items[0][quantity]": "1",
       success_url: `${origin}/membership?paid=1&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/membership`,
       "metadata[email]": user.email,
+      "metadata[rate]": quote.kind,
+      "metadata[renewal_cents]": String(quote.renewalCents),
       "subscription_data[metadata][email]": user.email,
+      "subscription_data[metadata][rate]": quote.kind,
+      "custom_text[submit][message]": rates.publicPricing().renewalSentence,
     }
     if (customer) fields.customer = customer
     else fields.customer_email = user.email
@@ -257,7 +356,6 @@ async function handleBilling(req, res) {
       fields.client_reference_id = user.id.slice(0, 200)
       fields["metadata[user_id]"] = user.id.slice(0, 200)
     }
-    if (coupon()) fields["discounts[0][coupon]"] = coupon()
     const result = await stripe("/checkout/sessions", { method: "POST", body: fields })
     const url = checkoutUrl(result.payload && result.payload.url)
     if (!result.ok || !url) return send(res, 200, { connected: true, message: FAILED })
@@ -313,6 +411,8 @@ async function handleWebhook(req, res) {
           body: { email, "metadata[email]": email },
         })
         if (!result.ok) return send(res, 500, { message: "Payment confirmation could not be saved." })
+        const subscription = typeof object.subscription === "string" ? object.subscription : ""
+        if (subscription) await scheduleRenewal(subscription)
       } catch {
         return send(res, 500, { message: "Payment confirmation could not be saved." })
       }
@@ -327,6 +427,9 @@ module.exports = {
   paymentsConfigured,
   offer,
   memberFor,
+  standingFor,
+  pricing: rates.publicPricing,
+  justification: rates.justification,
   resetBillingLimits,
   NOT_OPEN,
   SIGN_IN,

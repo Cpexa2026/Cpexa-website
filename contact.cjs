@@ -1,4 +1,6 @@
-const CONTACT = "rondadj@cpexa.com"
+const LEGACY_CONTACT = "rondadj@cpexa.com"
+const INFO = "info@cpexa.com"
+const EXPERT = "myexpert@cpexa.com"
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
 const CATEGORIES = new Set(["General inquiry", "Consulting", "Corporate training", "Events & registration", "Membership", "Human assistance", "Workshop interest"])
 const HOUR_LIMIT = 5
@@ -40,9 +42,11 @@ function sameOrigin(req) {
   }
 }
 
-function inquiryDestination() {
-  const configured = emailOf(process.env.CPEXA_INQUIRY_EMAIL || process.env.CPEXA_PERSON_EMAIL || "")
-  return configured || CONTACT
+function inquiryDestination(category) {
+  const expert = category === "Human assistance"
+  const configured = emailOf(expert ? process.env.CPEXA_PERSON_EMAIL : process.env.CPEXA_INQUIRY_EMAIL)
+  if (configured && configured !== LEGACY_CONTACT) return configured
+  return expert ? EXPERT : INFO
 }
 
 function send(res, status, payload) {
@@ -108,7 +112,7 @@ async function deliver({ name, email, category, message, reference }) {
     },
     body: JSON.stringify({
       from: fromAddress(),
-      to: [inquiryDestination()],
+      to: [inquiryDestination(category)],
       reply_to: email,
       subject: `CPEXA website: ${category}${reference ? ` ${reference}` : ""}`,
       text: `Name: ${name}\nReply email: ${email}\nCategory: ${category}${reference ? `\nReference: ${reference}` : ""}\n\n${message}\n`,
@@ -163,7 +167,9 @@ async function handleContact(req, res) {
 }
 
 module.exports = {
-  CONTACT,
+  INFO,
+  EXPERT,
+  inquiryDestination,
   handleContact,
   resetContactLimits,
 }

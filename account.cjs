@@ -256,14 +256,17 @@ async function paymentState(email) {
   const billing = require("./billing.cjs")
   if (!billing.paymentsConfigured()) return { payments: false, member: false, offer: "" }
   let member = false
+  let grace = false
   if (email) {
     try {
-      member = await billing.memberFor(email)
+      const standing = await billing.standingFor(email)
+      member = standing.member
+      grace = standing.grace
     } catch {
       member = false
     }
   }
-  return { payments: true, member, offer: billing.offer() }
+  return { payments: true, member, grace, offer: billing.offer(), pricing: billing.pricing(), justification: billing.justification() }
 }
 
 async function handleAccount(req, res) {

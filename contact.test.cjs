@@ -73,10 +73,23 @@ async function main() {
   assert.equal(sent.status, 200)
   assert.equal(sent.body.sent, true)
   assert.equal(posted.url, "https://api.resend.com/emails")
-  assert.deepEqual(posted.body.to, ["rondadj@cpexa.com"])
+  assert.deepEqual(posted.body.to, ["info@cpexa.com"])
   assert.equal(posted.body.reply_to, "member@example.com")
   assert.equal(posted.body.from, "CPEXA <notices@cpexa.com>")
   assert.match(posted.body.text, /purchasing card program/)
+
+  posted = undefined
+  const expert = await call({
+    body: note({ category: "Human assistance", message: "Please have a CPEXA expert follow up." }),
+    headers: headers({ "x-real-ip": "198.51.100.24" }),
+  })
+  assert.equal(expert.body.sent, true)
+  assert.deepEqual(posted.body.to, ["myexpert@cpexa.com"])
+  process.env.CPEXA_INQUIRY_EMAIL = "rondadj@cpexa.com"
+  const legacy = await call({ body: note(), headers: headers({ "x-real-ip": "198.51.100.25" }) })
+  assert.equal(legacy.body.sent, true)
+  assert.deepEqual(posted.body.to, ["info@cpexa.com"])
+  delete process.env.CPEXA_INQUIRY_EMAIL
 
   posted = undefined
   const trap = await call({ body: note({ company: "filled" }), headers: headers({ "x-real-ip": "198.51.100.21" }) })
