@@ -85,6 +85,13 @@ async function main() {
   })
   assert.equal(expert.body.sent, true)
   assert.deepEqual(posted.body.to, ["myexpert@cpexa.com"])
+  const specialist = await call({
+    body: note({ category: "Expert guidance", message: "Please have a CPEXA program specialist follow up." }),
+    headers: headers({ "x-real-ip": "198.51.100.26" }),
+  })
+  assert.equal(specialist.body.sent, true)
+  assert.deepEqual(posted.body.to, ["myexpert@cpexa.com"])
+  assert.match(specialist.body.message, /Thank you for connecting with CPEXA/)
   process.env.CPEXA_INQUIRY_EMAIL = "rondadj@cpexa.com"
   const legacy = await call({ body: note(), headers: headers({ "x-real-ip": "198.51.100.25" }) })
   assert.equal(legacy.body.sent, true)

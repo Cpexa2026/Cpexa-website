@@ -129,7 +129,7 @@ function personEmail() {
 }
 
 function handoffAnswer() {
-  return `${HANDOFF} Bring in a CPEXA expert if you want the team to follow up. Ask CPEXA cannot promise to catch every incorrect answer.`
+  return "I want to make sure you receive guidance that is relevant to your question. I don’t have enough information to provide a reliable answer, but a CPEXA program specialist may be able to assist you further."
 }
 
 async function liveAnswers() {

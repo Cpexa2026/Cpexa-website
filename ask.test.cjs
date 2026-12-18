@@ -111,7 +111,7 @@ async function main() {
   ask.resetAskLimits()
   const person = await askQuestion("What is the weather in Houston?", "203.0.113.22")
   assert.equal(person.body.mode, "handoff")
-  assert.match(person.body.answer, /Bring in a CPEXA expert/)
+  assert.match(person.body.answer, /CPEXA program specialist/)
   assert.equal(person.body.email, undefined)
   assert.doesNotMatch(person.body.answer, /February/)
   delete process.env.CPEXA_PERSON_EMAIL
@@ -159,7 +159,7 @@ async function main() {
   })
   const refused = await askQuestion("When is the Houston Workshop?", "203.0.113.23")
   assert.equal(refused.body.mode, "handoff")
-  assert.match(refused.body.answer, /outside the published CPEXA answers/)
+  assert.match(refused.body.answer, /CPEXA program specialist/)
 
   ask.resetAskLimits()
   const stored = require("./faqs.json").find((item) => item.id === "what-cpexa-is").answer

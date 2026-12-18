@@ -256,7 +256,7 @@
     "path": "/ask",
     "title": "Ask the Expert",
     "seoTitle": "Ask CPEXA",
-    "seoDescription": "Explore approved CPEXA material or request help from a person.",
+    "seoDescription": "Ask CPEXA is an AI assistant. Connect with an Expert to reach a CPEXA program specialist.",
     "content": {
       "root": { "props": {} },
       "content": [
@@ -264,12 +264,12 @@
           "type": "Hero",
           "props": {
             "id": "Hero-ask",
-            "eyebrow": "Ask the Expert",
-            "heading": "Bring a question.",
-            "text": "Explore approved CPEXA material, keep track of a line of inquiry or request help from a person.",
+            "eyebrow": "Ask CPEXA",
+            "heading": "Ask CPEXA.",
+            "text": "Ask CPEXA is an AI assistant. It answers from published CPEXA material. Connect with an Expert to reach a CPEXA program specialist directly.",
             "image": "",
             "alt": "",
-            "buttonLabel": "Contact CPEXA",
+            "buttonLabel": "Connect with an Expert",
             "buttonLink": "/contact",
             "tone": "navy",
             "motion": "still"

@@ -2,7 +2,7 @@ const LEGACY_CONTACT = "rondadj@cpexa.com"
 const INFO = "info@cpexa.com"
 const EXPERT = "myexpert@cpexa.com"
 const EMAIL_PATTERN = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
-const CATEGORIES = new Set(["General inquiry", "Consulting", "Corporate training", "Events & registration", "Membership", "Human assistance", "Workshop interest"])
+const CATEGORIES = new Set(["General inquiry", "Consulting", "Corporate training", "Events & registration", "Membership", "Human assistance", "Expert guidance", "Workshop interest"])
 const HOUR_LIMIT = 5
 const TOTAL_LIMIT = 40
 const attempts = new Map()
@@ -12,7 +12,7 @@ const NOT_CONNECTED = "Your inquiry could not be sent. Nothing was stored."
 const INVALID = "Check your name, email, and message, then try again."
 const PAUSED = "The contact form is pausing new notes. Try again later."
 const FAILED = "The note could not be sent. Nothing was stored."
-const SENT = "Your inquiry was sent to the CPEXA team."
+const SENT = "Thank you for connecting with CPEXA. Your inquiry has been received, and a member of our team will be in touch."
 
 function resetContactLimits() {
   attempts.clear()
@@ -43,7 +43,7 @@ function sameOrigin(req) {
 }
 
 function inquiryDestination(category) {
-  const expert = category === "Human assistance"
+  const expert = category === "Human assistance" || category === "Expert guidance"
   const configured = emailOf(expert ? process.env.CPEXA_PERSON_EMAIL : process.env.CPEXA_INQUIRY_EMAIL)
   if (configured && configured !== LEGACY_CONTACT) return configured
   return expert ? EXPERT : INFO
@@ -141,7 +141,7 @@ async function handleContact(req, res) {
   }
   if (!allowAttempt(clientIp(req))) return send(res, 429, { sent: false, reason: "paused", message: PAUSED })
   if (!configured()) return send(res, 200, { sent: false, reason: "unconfigured", message: NOT_CONNECTED })
-  const reference = category === "Human assistance" ? require("./member.cjs").referenceCode() : ""
+  const reference = category === "Human assistance" || category === "Expert guidance" ? require("./member.cjs").referenceCode() : ""
   try {
     const ok = await deliver({ name, email, category, message, reference })
     if (!ok) return send(res, 502, { sent: false, reason: "failed", message: FAILED })
