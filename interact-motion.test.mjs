@@ -22,6 +22,8 @@ assert.match(motionCss, /\.ed-resources #resourceGrid \.resource-card:is\(:hover
 assert.match(motionCss, /\.ed-rail div:is\(:hover, :focus-visible, \.is-pointed\) dt \{ color: #8a713d; \}/)
 assert.match(site, /\.ed-policy article>section,\.ed-sample\):hover :is\(h2,h3\)/)
 assert.doesNotMatch(motionCss, /0 0 18px 2px rgba\(230,199,131,\.55\)/)
+assert.doesNotMatch(motionCss, /\.benefit:hover/)
+assert.doesNotMatch(motionCss, /\.benefit:is\(:hover/)
 assert.match(motionCss, /button:hover, button:focus-visible, button\.is-pointed/)
 assert.match(published, /\.mk-site :is\(a, button\):is\(:hover, :focus-visible\)/)
 assert.doesNotMatch(motionCss, /prefers-reduced-motion:\s*reduce/)

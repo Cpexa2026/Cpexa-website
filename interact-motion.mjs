@@ -13,9 +13,10 @@ export const motionCss = `
   .dialog-backdrop.open .dialog { animation: cpexa-dialog-in .36s cubic-bezier(.22,.61,.36,1) both; }
   .dialog-backdrop.open.is-closing { animation: cpexa-fade-out .22s ease both; pointer-events: none; }
   .dialog-backdrop.open.is-closing .dialog { animation: cpexa-dialog-out .22s ease both; }
-  a, button, summary, [role="button"], .text-link, .chip, .tab, .service-item, .resource-card, .event-row, .feature-event, .benefit, .tile, .page-callout, .ed-list li, .ed-rail div, .ed-below > div, .ed-policy article > section, .ed-sample {
+  a, button, summary, [role="button"], .text-link, .chip, .tab, .service-item, .resource-card, .event-row, .feature-event, .tile, .page-callout, .ed-list li, .ed-rail div, .ed-below > div, .ed-policy article > section, .ed-sample {
     transition: transform .2s cubic-bezier(.22,.61,.36,1), background-color .18s, color .18s, border-color .18s, box-shadow .18s, letter-spacing .2s;
   }
+  .benefit, .benefit :is(h3, p, span) { transition: none; transform: none; }
   a:hover, a:focus-visible, a.is-pointed,
   button:hover, button:focus-visible, button.is-pointed,
   summary:hover, summary:focus-visible, summary.is-pointed { transform: translateY(-2px); }
@@ -24,7 +25,6 @@ export const motionCss = `
   .resource-card:hover, .resource-card:focus-visible, .resource-card.is-pointed,
   .event-row:hover, .event-row:focus-visible, .event-row.is-pointed,
   .feature-event:hover, .feature-event:focus-visible, .feature-event.is-pointed,
-  .benefit:hover, .benefit:focus-visible, .benefit.is-pointed,
   .tile:hover, .tile:focus-visible, .tile.is-pointed,
   .page-callout:hover, .page-callout:focus-visible, .page-callout.is-pointed,
   .ed-list li:hover, .ed-list li:focus-visible, .ed-list li.is-pointed,
@@ -35,8 +35,7 @@ export const motionCss = `
   .ed-resources #resourceGrid .resource-card:is(:hover, :focus-visible, .is-pointed) { animation: none; transform: translateY(-3px); }
   :is(.service-item, .resource-card, .event-row, .feature-event, .tile, .page-callout, .ed-list li, .ed-below > div, .ed-policy article > section, .ed-sample):is(:hover, :focus-visible, .is-pointed) :is(h2, h3),
   .ed-rail div:is(:hover, :focus-visible, .is-pointed) dt { color: #8a713d; }
-  .benefit:is(:hover, :focus-visible, .is-pointed) h3 { color: #e6c783; }
-  :is(.service-item, .benefit, .resource-card, .event-row, .feature-event, .tile, .page-callout, .ed-list li, .ed-rail div, .ed-below > div, .ed-policy article > section, .ed-sample):is(:hover, :focus-visible, .is-pointed) .text-link { letter-spacing: .3px; }
+  :is(.service-item, .resource-card, .event-row, .feature-event, .tile, .page-callout, .ed-list li, .ed-rail div, .ed-below > div, .ed-policy article > section, .ed-sample):is(:hover, :focus-visible, .is-pointed) .text-link { letter-spacing: .3px; }
   .flip-card:hover, .flip-card:focus-visible, .flip-card.is-pointed,
   .flip-toggle:hover, .flip-toggle:focus-visible, .flip-toggle.is-pointed,
   .flip-return:hover, .flip-return:focus-visible, .flip-return.is-pointed { transform: none; }
