@@ -145,6 +145,10 @@ async function handleContact(req, res) {
       fromSpace: /\s/.test(from),
       fromQuote: /["']/.test(from),
       fromEmail: Boolean(emailOf(from)),
+      fromLocalOk: /^[a-z0-9._%+-]+$/i.test(from.split("@")[0] || ""),
+      fromDomainOk: /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(from.split("@").slice(1).join("@")),
+      fromUnderscoreDomain: (from.split("@")[1] || "").includes("_"),
+      fromDot: (from.split("@")[1] || "").includes("."),
     })
   }
   const workshop = plain(body && body.category, 40) === "Workshop interest"
