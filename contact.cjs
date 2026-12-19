@@ -73,7 +73,8 @@ function resendKey() {
 }
 
 function fromAddress() {
-  const value = String(process.env.RESEND_FROM || "").trim()
+  let value = String(process.env.RESEND_FROM || "").trim()
+  if (/^mailto:/i.test(value)) value = value.slice(7).split("?")[0].trim()
   const wrapped = value.match(/^([^<>\r\n]{1,60})<([^<>\r\n]+)>$/)
   if (wrapped && emailOf(wrapped[2])) return `${wrapped[1].trim()} <${emailOf(wrapped[2])}>`
   return emailOf(value)
@@ -131,28 +132,6 @@ async function handleContact(req, res) {
     return send(res, 400, { sent: false, reason: "invalid", message: INVALID })
   }
   if (body && body.company) return send(res, 200, { sent: true, message: SENT })
-  if (body && body.probe === "mail-ready") {
-    const key = String(process.env.RESEND_API_KEY || "").trim()
-    const from = String(process.env.RESEND_FROM || "").trim()
-    return send(res, 200, {
-      key: !key ? "missing" : resendKey() ? "ok" : "rejected",
-      from: !from ? "missing" : fromAddress() ? "ok" : "rejected",
-      keyLength: key.length,
-      fromLength: from.length,
-      keyStarts: key.startsWith("re_"),
-      fromAt: from.includes("@"),
-      fromAngle: from.includes("<") || from.includes(">"),
-      fromSpace: /\s/.test(from),
-      fromQuote: /["']/.test(from),
-      fromEmail: Boolean(emailOf(from)),
-      fromLocalOk: /^[a-z0-9._%+-]+$/i.test(from.split("@")[0] || ""),
-      fromDomainOk: /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(from.split("@").slice(1).join("@")),
-      fromUnderscoreDomain: (from.split("@")[1] || "").includes("_"),
-      fromDot: (from.split("@")[1] || "").includes("."),
-      fromOdd: [...(from.split("@")[0] || "")].filter((ch) => !/[a-z0-9._%+-]/i.test(ch)).map((ch) => ch.codePointAt(0)),
-      fromMailto: from.toLowerCase().startsWith("mailto:"),
-    })
-  }
   const workshop = plain(body && body.category, 40) === "Workshop interest"
   const name = plain(body && body.name, 80) || (workshop ? "(not provided)" : "")
   const email = emailOf(body && body.email)

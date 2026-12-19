@@ -77,6 +77,13 @@ async function main() {
   assert.equal(posted.body.reply_to, "member@example.com")
   assert.equal(posted.body.from, "CPEXA <notices@cpexa.com>")
   assert.match(posted.body.text, /purchasing card program/)
+  process.env.RESEND_FROM = "mailto:notices@cpexa.com"
+  posted = undefined
+  const mailto = await call({ body: note({ category: "Expert guidance", message: "Please have a CPEXA program specialist follow up." }), headers: headers({ "x-real-ip": "198.51.100.27" }) })
+  assert.equal(mailto.body.sent, true)
+  assert.equal(posted.body.from, "notices@cpexa.com")
+  assert.deepEqual(posted.body.to, ["myexpert@cpexa.com"])
+  process.env.RESEND_FROM = "CPEXA <notices@cpexa.com>"
 
   posted = undefined
   const expert = await call({

@@ -23,7 +23,8 @@ function resendKey() {
 }
 
 function fromAddress() {
-  const value = String(process.env.RESEND_FROM || "").trim()
+  let value = String(process.env.RESEND_FROM || "").trim()
+  if (/^mailto:/i.test(value)) value = value.slice(7).split("?")[0].trim()
   const wrapped = value.match(/^([^<>\r\n]{1,60})<([^<>\r\n]+)>$/)
   const email = wrapped ? wrapped[2] : value
   return EMAIL_PATTERN.test(email) ? (wrapped ? `${wrapped[1].trim()} <${email.toLowerCase()}>` : email.toLowerCase()) : ""
