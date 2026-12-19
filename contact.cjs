@@ -122,8 +122,13 @@ async function deliver({ name, email, category, message, reference }) {
   })
   if (response.ok) return { ok: true }
   let errorName = ""
-  try { errorName = String((await response.json()).name || "").slice(0, 80) } catch { errorName = "" }
-  return { ok: false, status: response.status, name: errorName }
+  let errorMessage = ""
+  try {
+    const payload = await response.json()
+    errorName = String(payload.name || "").slice(0, 80)
+    errorMessage = String(payload.message || "").replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, "[address]").slice(0, 180)
+  } catch { errorName = "" }
+  return { ok: false, status: response.status, name: errorName, message: errorMessage }
 }
 
 async function handleContact(req, res) {
@@ -148,7 +153,7 @@ async function handleContact(req, res) {
   const reference = category === "Human assistance" || category === "Expert guidance" ? require("./member.cjs").referenceCode() : ""
   try {
     const delivery = await deliver({ name, email, category, message, reference })
-    if (!delivery.ok) return send(res, 502, { sent: false, reason: "failed", message: FAILED, providerStatus: delivery.status, providerName: delivery.name })
+    if (!delivery.ok) return send(res, 502, { sent: false, reason: "failed", message: FAILED, providerStatus: delivery.status, providerName: delivery.name, providerMessage: delivery.message })
 
   } catch {
     return send(res, 502, { sent: false, reason: "failed", message: FAILED })
