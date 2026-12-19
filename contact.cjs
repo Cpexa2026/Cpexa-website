@@ -150,6 +150,7 @@ async function handleContact(req, res) {
       fromUnderscoreDomain: (from.split("@")[1] || "").includes("_"),
       fromDot: (from.split("@")[1] || "").includes("."),
       fromOdd: [...(from.split("@")[0] || "")].filter((ch) => !/[a-z0-9._%+-]/i.test(ch)).map((ch) => ch.codePointAt(0)),
+      fromMailto: from.toLowerCase().startsWith("mailto:"),
     })
   }
   const workshop = plain(body && body.category, 40) === "Workshop interest"
