@@ -140,6 +140,11 @@ async function handleContact(req, res) {
       keyLength: key.length,
       fromLength: from.length,
       keyStarts: key.startsWith("re_"),
+      fromAt: from.includes("@"),
+      fromAngle: from.includes("<") || from.includes(">"),
+      fromSpace: /\s/.test(from),
+      fromQuote: /["']/.test(from),
+      fromEmail: Boolean(emailOf(from)),
     })
   }
   const workshop = plain(body && body.category, 40) === "Workshop interest"
