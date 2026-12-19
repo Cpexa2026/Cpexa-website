@@ -120,7 +120,10 @@ async function deliver({ name, email, category, message, reference }) {
     }),
     signal: AbortSignal.timeout(12000),
   })
-  return response.ok
+  if (response.ok) return { ok: true }
+  let errorName = ""
+  try { errorName = String((await response.json()).name || "").slice(0, 80) } catch { errorName = "" }
+  return { ok: false, status: response.status, name: errorName }
 }
 
 async function handleContact(req, res) {
@@ -144,8 +147,9 @@ async function handleContact(req, res) {
   if (!configured()) return send(res, 200, { sent: false, reason: "unconfigured", message: NOT_CONNECTED })
   const reference = category === "Human assistance" || category === "Expert guidance" ? require("./member.cjs").referenceCode() : ""
   try {
-    const ok = await deliver({ name, email, category, message, reference })
-    if (!ok) return send(res, 502, { sent: false, reason: "failed", message: FAILED })
+    const delivery = await deliver({ name, email, category, message, reference })
+    if (!delivery.ok) return send(res, 502, { sent: false, reason: "failed", message: FAILED, providerStatus: delivery.status, providerName: delivery.name })
+
   } catch {
     return send(res, 502, { sent: false, reason: "failed", message: FAILED })
   }
