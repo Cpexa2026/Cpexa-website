@@ -131,6 +131,17 @@ async function handleContact(req, res) {
     return send(res, 400, { sent: false, reason: "invalid", message: INVALID })
   }
   if (body && body.company) return send(res, 200, { sent: true, message: SENT })
+  if (body && body.probe === "mail-ready") {
+    const key = String(process.env.RESEND_API_KEY || "").trim()
+    const from = String(process.env.RESEND_FROM || "").trim()
+    return send(res, 200, {
+      key: !key ? "missing" : resendKey() ? "ok" : "rejected",
+      from: !from ? "missing" : fromAddress() ? "ok" : "rejected",
+      keyLength: key.length,
+      fromLength: from.length,
+      keyStarts: key.startsWith("re_"),
+    })
+  }
   const workshop = plain(body && body.category, 40) === "Workshop interest"
   const name = plain(body && body.name, 80) || (workshop ? "(not provided)" : "")
   const email = emailOf(body && body.email)
